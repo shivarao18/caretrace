@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Access check</h1>
+<p class="lede">Role: {{ role_label }}. The payer pack is an allowlist. A restricted note is not on it.</p>
+<div class="split">
+  <section class="panel" aria-label="Restricted note">
+    <h2>Restricted note</h2>
+    <form method="get" action="/cases/{{ case.id }}/access">
+      <input type="hidden" name="note" value="1">
+      <button type="submit">Request note</button>
+    </form>
+    {% if note_denied %}
+    <p class="denial">403. No clinical payload was returned.</p>
+    {% elif note_text %}
+    <p>{{ note_text }}</p>
+    {% else %}
+    <p>Not requested in this view.</p>
+    {% endif %}
+  </section>
+  <section class="panel" aria-label="Eligibility">
+    <h2>Eligibility</h2>
+    <form method="get" action="/cases/{{ case.id }}/access">
+      <input type="hidden" name="eligibility" value="1">
+      <button type="submit">Request eligibility</button>
+    </form>
+    {% if eligibility %}
+    <dl>
+      {% for key, value in eligibility.items() %}
+      <div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% elif eligibility_denied %}
+    <p class="denial">403. This role cannot read the payer pack.</p>
+    {% else %}
+    <p>Not requested in this view.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

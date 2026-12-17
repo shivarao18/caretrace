@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Review queue</h1>
+<p class="lede">Pending ownership stays visible until someone claims it.</p>
+<table>
+  <caption>Recall items</caption>
+  <thead><tr><th>Case</th><th>Artifact</th><th>Version</th><th>Action</th><th>Disposition</th><th>Owner</th><th>Next</th></tr></thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td><a href="/cases/{{ item.case_id }}/dependencies?select={{ item.logical_id }}">{{ item.case_ref }}</a></td>
+      <td>{{ item.logical_id }}</td>
+      <td>{{ item.version }}</td>
+      <td>{{ item.action_state }}</td>
+      <td>{{ item.status }}</td>
+      <td>{{ item.owner }}</td>
+      <td>
+        {% if not item.owned_by_subject %}
+        <form method="post" action="/items/{{ item.id }}/review">
+          <input type="hidden" name="disposition" value="claim">
+          <input type="hidden" name="reason" value="claim_follow_up">
+          <input type="hidden" name="expected_version" value="{{ item.version }}">
+          <button type="submit">Claim</button>
+        </form>
+        {% else %}
+        <form method="post" action="/items/{{ item.id }}/review">
+          <input type="hidden" name="disposition" value="follow_up_closed">
+          <input type="hidden" name="reason" value="follow_up_closed">
+          <input type="hidden" name="expected_version" value="{{ item.version }}">
+          <button type="submit">Close follow-up</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<section>
+  <h2>Process rules</h2>
+  <table>
+    <caption>Rules stay proposed until a reviewer confirms the version.</caption>
+    <thead><tr><th>Rule</th><th>Version</th><th>Template</th><th>Action</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for rule in rules %}
+      <tr>
+        <td>{{ rule.rule_key }}</td>
+        <td>{{ rule.version }}</td>
+        <td>{{ rule.template }}</td>
+        <td>{{ rule.action }}</td>
+        <td>{{ rule.status }}{% if rule.active %} · active{% endif %}</td>
+        <td>
+          {% if rule.status == "proposed" %}
+          <form method="post" action="/rules/{{ rule.id }}/approve">
+            <input type="hidden" name="version" value="{{ rule.version }}">
+            <label><input type="checkbox" name="confirmation" value="true" required> I confirm version {{ rule.version }}</label>
+            <button type="submit">Approve</button>
+          </form>
+          {% elif rule.status == "active" %}
+          <form method="post" action="/rules/{{ rule.id }}/revoke">
+            <button type="submit">Revoke</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

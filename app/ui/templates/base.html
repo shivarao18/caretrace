@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · CareTrace</title>
+  <link rel="stylesheet" href="/static/workspace.css">
+</head>
+<body>
+  <p class="notice" role="note">{{ notice }}</p>
+  <header class="top">
+    <a class="mark" href="/">CareTrace</a>
+    <nav aria-label="Workspace">
+      {% if case_id %}
+      <a href="/cases/{{ case_id }}/timeline">Case timeline</a>
+      <a href="/cases/{{ case_id }}/dependencies">Dependency view</a>
+      <a href="/cases/{{ case_id }}/access">Access check</a>
+      {% endif %}
+      <a href="/queue">Review queue</a>
+    </nav>
+    <form class="roles" method="post" action="/session">
+      <input type="hidden" name="next" value="{{ request_path }}">
+      <span class="role-label">Role</span>
+      <button type="submit" name="role" value="reviewer" {% if role == "reviewer" %}aria-current="true"{% endif %}>Reviewer</button>
+      <button type="submit" name="role" value="prior_authorization" {% if role == "prior_authorization" %}aria-current="true"{% endif %}>Prior-auth payer</button>
+    </form>
+  </header>
+  <main>
+    {% block body %}{% endblock %}
+  </main>
+  <script src="/static/graph.js"></script>
+</body>
+</html>

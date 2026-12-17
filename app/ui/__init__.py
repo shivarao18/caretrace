@@ -1,4 +1,4 @@
-"""Reviewer interface package. The SVG graph arrives in Build Pass 2."""
+"""Reviewer workspace. Jinja pages, one SVG graph, and the synthetic-data notice."""
 
 from __future__ import annotations
 
@@ -16,3 +16,8 @@ _ENV = Environment(
 
 def render_notice() -> str:
     return _ENV.get_template("notice.html").render(notice=SYNTHETIC_NOTICE)
+
+
+def render_page(name: str, **context: object) -> str:
+    context.setdefault("notice", SYNTHETIC_NOTICE)
+    return _ENV.get_template(name).render(**context)

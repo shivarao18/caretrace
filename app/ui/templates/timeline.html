@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Case timeline</h1>
+<p class="lede">{{ case.case_ref }} · alias {{ case.public_alias }} · revision {{ case.revision }}</p>
+<p class="zone">Stored in UTC. Shown in {{ zone }} (ET).</p>
+<section>
+  <h2>Sources</h2>
+  <table>
+    <caption>Sources in knowledge order</caption>
+    <thead><tr><th>Reference</th><th>Kind</th><th>Status</th><th>Known</th><th>Stored</th></tr></thead>
+    <tbody>
+      {% for source in sources %}
+      <tr>
+        <td>{{ source.source_ref }}</td>
+        <td>{{ source.kind }}</td>
+        <td>{{ source.status }}</td>
+        <td>{{ source.received_demo }}</td>
+        <td>{{ source.received_utc }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section>
+  <h2>Facts</h2>
+  <table>
+    <caption>Fact versions. A later receipt time does not settle a contradiction.</caption>
+    <thead><tr><th>Fact</th><th>Status</th><th>Effective</th><th>Known</th><th>Stored</th></tr></thead>
+    <tbody>
+      {% for fact in facts %}
+      <tr>
+        <td>{{ fact.fact_key }}</td>
+        <td>{{ fact.status }}{% if fact.unit_review %} · unit review{% endif %}</td>
+        <td>{{ fact.effective }}</td>
+        <td>{{ fact.known }}</td>
+        <td>{{ fact.known_utc }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

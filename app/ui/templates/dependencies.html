@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Dependency view</h1>
+<p class="lede">{{ case.case_ref }} · alias {{ case.public_alias }}</p>
+<p class="path" data-path="{{ path_text }}">Affected path: {{ path_text or "none" }}</p>
+<div class="graph-wrap">
+  {{ svg }}
+</div>
+<table class="graph-table">
+  <caption>Same nodes as the graph, with text status.</caption>
+  <thead><tr><th>Node</th><th>Kind</th><th>Status</th><th>On selected path</th></tr></thead>
+  <tbody>
+    {% for node in view.nodes %}
+    <tr data-node="{{ node.id }}">
+      <td><a href="?select={{ node.id }}">{{ node.id }}</a></td>
+      <td>{{ node.kind }}</td>
+      <td>{{ node.status_text }}</td>
+      <td>{% if node.id in path %}yes{% else %}no{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<aside class="evidence" aria-label="Evidence">
+  <h2>{{ selected or "Nothing selected" }}</h2>
+  {% if selected_node %}
+  <p>Status: {{ selected_node.status }}. Action: {{ selected_node.action_state or "n/a" }}. Review: {{ selected_node.review_state or "n/a" }}.</p>
+  {% endif %}
+  {% if unchanged %}
+  <p>This output is unchanged. Its version and content hash stay as first written.</p>
+  {% endif %}
+  {% if evidence %}
+  <p>Trace reference: {{ evidence.trace_ref or "not recorded" }}</p>
+  <p>Conversation: {{ evidence.conversation_id or "not recorded" }}</p>
+  {% else %}
+  <p>No trace reference is attached to this node.</p>
+  {% endif %}
+  {% if versions %}
+  <div class="diff">
+    <h3>Before and after</h3>
+    <label class="toggle"><input type="checkbox" class="diff-toggle" checked> Show before and after</label>
+    {% for version in versions %}
+    <article>
+      <h4>Version {{ version.version }} · {{ version.status }}</h4>
+      <p>{{ version.prose }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</aside>
+{% endblock %}
