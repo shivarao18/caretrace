@@ -257,6 +257,32 @@ class AccessBroker:
         self.cache[cache_key] = payload
         return copy.deepcopy(payload)
 
+    def record_agent_turn(self, *, actor: Actor, pack: str, run_id, logical_id: str, prose: str) -> dict[str, str]:
+        """Create or reuse the run conversation, then append one message.
+
+        Memory-only writes show up on the Memories tab. The portal conversation
+        list shows a thread only after conversation_add_message.
+        """
+        session_id = f"{run_id}:{actor.normalized_role()}"
+        created = self.meko.conversation_create(
+            datapack_id=pack,
+            agent_id=actor.subject,
+            session_id=session_id,
+            title=f"Synthetic {actor.normalized_role()} {logical_id}",
+            run_id=str(run_id),
+            metadata={"synthetic": True, "logical_id": logical_id},
+        )
+        self.meko.conversation_add_message(
+            datapack_id=pack,
+            conversation_id=created["conversation_id"],
+            agent_id=actor.subject,
+            input=f"Prepare synthetic draft {logical_id}. Not for clinical use.",
+            output=prose,
+            seed=f"{run_id}:{logical_id}",
+        )
+        trace_ref = created.get("trace_ref") or f"meko-session:{created['conversation_id']}"
+        return {"conversation_id": created["conversation_id"], "trace_ref": trace_ref}
+
     def _approved_learnings(self, packs: tuple[str, ...]) -> list[dict[str, Any]]:
         if "ct-learnings" not in packs:
             return []
@@ -264,7 +290,7 @@ class AccessBroker:
             """
             SELECT rule_key, version, template, condition, action, scope, status
             FROM rules
-            WHERE status = 'approved'
+            WHERE status IN ('approved', 'active')
             ORDER BY rule_key, version
             """
         ).fetchall()

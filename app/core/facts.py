@@ -106,65 +106,68 @@ def ingest_source(
         ).fetchone()
         if existing:
             current = _facts_for_source(conn, existing["id"])
-            return {
+            result = {
                 "source_id": existing["id"],
                 "created": False,
                 "suppressed": existing["suppressed"],
                 "facts": current,
             }
-        suppressed = reported_subject != case["patient_id"]
-        source_id = new_id()
-        conn.execute(
-            """
-            INSERT INTO sources (
-                id, case_id, source_ref, reported_subject, received_at, hash, kind,
-                body_text, body_json, suppressed
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                source_id,
-                case_id,
-                source_ref,
-                reported_subject,
-                received_at,
-                digest,
-                kind,
-                body_text,
-                Jsonb(body_json or {}),
-                suppressed,
-            ),
-        )
-        created: list[dict[str, Any]] = []
-        for spec in facts or []:
-            created.append(
-                _ingest_fact(
-                    conn,
-                    case=case,
-                    source_id=source_id,
-                    source_ref=source_ref,
-                    reported_subject=reported_subject,
-                    received_at=received_at,
-                    spec=spec,
-                    source_suppressed=suppressed,
-                    actor=actor,
+        else:
+            suppressed = reported_subject != case["patient_id"]
+            source_id = new_id()
+            conn.execute(
+                """
+                INSERT INTO sources (
+                    id, case_id, source_ref, reported_subject, received_at, hash, kind,
+                    body_text, body_json, suppressed
                 )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    source_id,
+                    case_id,
+                    source_ref,
+                    reported_subject,
+                    received_at,
+                    digest,
+                    kind,
+                    body_text,
+                    Jsonb(body_json or {}),
+                    suppressed,
+                ),
             )
-        if suppressed:
-            write_audit(
-                conn,
-                actor=actor,
-                action="source_quarantined",
-                outcome="suppressed",
-                refs={"case_id": str(case_id), "source_ref": source_ref, "reason": "identity_mismatch"},
-                at=received_at,
-            )
-        return {
-            "source_id": source_id,
-            "created": True,
-            "suppressed": suppressed,
-            "facts": created,
-        }
+            created: list[dict[str, Any]] = []
+            for spec in facts or []:
+                created.append(
+                    _ingest_fact(
+                        conn,
+                        case=case,
+                        source_id=source_id,
+                        source_ref=source_ref,
+                        reported_subject=reported_subject,
+                        received_at=received_at,
+                        spec=spec,
+                        source_suppressed=suppressed,
+                        actor=actor,
+                    )
+                )
+            if suppressed:
+                write_audit(
+                    conn,
+                    actor=actor,
+                    action="source_quarantined",
+                    outcome="suppressed",
+                    refs={"case_id": str(case_id), "source_ref": source_ref, "reason": "identity_mismatch"},
+                    at=received_at,
+                )
+            result = {
+                "source_id": source_id,
+                "created": True,
+                "suppressed": suppressed,
+                "facts": created,
+            }
+    conn.commit()
+    return result
 
 
 def resolve_citations(

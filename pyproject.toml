@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "caretrace"
 version = "0.3.0"
-description = "CareTrace v3 pass 1: governed patient-context ledger, recall, and replay. Synthetic data only. Not for clinical use."
+description = "CareTrace v3: governed patient-context ledger, recall, review workspace, and offline eval. Synthetic data only. Not for clinical use."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
   "pydantic==2.10.6",
   "pydantic-settings==2.7.1",
   "python-dotenv==1.0.1",
+  "python-multipart==0.0.20",
   "uvicorn==0.34.0",
 ]
 

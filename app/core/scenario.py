@@ -119,6 +119,7 @@ def play_scenario(
             )
         else:
             raise ValueError(f"unknown event type {kind}")
+    conn.commit()
     return context
 
 

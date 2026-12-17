@@ -9,7 +9,7 @@ import psycopg
 
 from app.agents.registry import build_request
 from app.context.broker import AccessBroker
-from app.context.packs import Actor
+from app.context.packs import Actor, packs_for
 from app.core.audit import write_audit
 from app.core.cases import get_case
 from app.core.errors import CitationError
@@ -74,7 +74,7 @@ def run_agent_step(
     input_artifacts = [
         (UUID(artifact["artifact_id"]), input_relation) for artifact in manifest["artifacts"]
     ]
-    return publish_draft(
+    published = publish_draft(
         conn,
         case_id=case_id,
         run_id=run_id,
@@ -93,3 +93,45 @@ def run_agent_step(
         conversation_id=None,
         trace_ref=None,
     )
+    _record_turn(
+        conn,
+        broker=broker,
+        actor=actor,
+        run_id=run_id,
+        logical_id=logical_id,
+        prose=response.prose,
+        decision_id=published["decision_id"],
+    )
+    return published
+
+
+def _record_turn(conn, *, broker, actor, run_id, logical_id, prose: str, decision_id) -> None:
+    """Portal conversations only list threads that received conversation_add_message."""
+    pack = packs_for(actor.role)[0]
+    try:
+        recorded = broker.record_agent_turn(
+            actor=actor,
+            pack=pack,
+            run_id=run_id,
+            logical_id=logical_id,
+            prose=prose,
+        )
+    except Exception:
+        with conn.transaction():
+            write_audit(
+                conn,
+                actor=f"{actor.normalized_role()}:{actor.subject}",
+                action="conversation_record_failed",
+                outcome="degraded",
+                refs={"run_id": str(run_id), "logical_id": logical_id, "reason": "meko_turn"},
+            )
+        return
+    with conn.transaction():
+        conn.execute(
+            """
+            UPDATE decisions
+            SET conversation_id = %s, trace_ref = %s
+            WHERE id = %s
+            """,
+            (recorded["conversation_id"], recorded["trace_ref"], decision_id),
+        )

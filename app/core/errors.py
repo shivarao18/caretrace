@@ -33,3 +33,17 @@ class CitationError(Exception):
 
 class TransientLLMError(Exception):
     pass
+
+
+class HashMismatch(Exception):
+    def __init__(self) -> None:
+        super().__init__("hash_mismatch")
+        self.status_code = 422
+        self.body: dict = {"error": "hash_mismatch"}
+
+
+class ConfirmationRequired(Exception):
+    def __init__(self) -> None:
+        super().__init__("confirmation_required")
+        self.status_code = 422
+        self.body: dict = {"error": "confirmation_required"}

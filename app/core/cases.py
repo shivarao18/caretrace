@@ -30,6 +30,7 @@ def create_case(
             """,
             (identifier, case_ref, patient_id, public_alias),
         ).fetchone()
+    conn.commit()
     return row
 
 

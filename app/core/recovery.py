@@ -112,7 +112,9 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, 
             response = llm.complete(request)
             validate_citations(response.citations, manifest["source_refs"])
         except TransientLLMError:
-            return _retry_or_hold(conn, job_id, attempts, payload, completed, recall["id"])
+            result = _retry_or_hold(conn, job_id, attempts, payload, completed, recall["id"])
+            conn.commit()
+            return result
         except CitationError:
             _set_disposition(conn, recall["id"], step["artifact_id"], "citation_rejected", None)
             blocked.add(logical_id)
@@ -135,6 +137,7 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, 
                     "UPDATE jobs SET state = 'held', lease_until = NULL WHERE id = %s",
                     (job_id,),
                 )
+            conn.commit()
             return {
                 "status": "stale_hold",
                 "cycle": False,
@@ -157,6 +160,7 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, 
             "UPDATE recalls SET state = 'awaiting_review' WHERE id = %s AND state = 'open'",
             (recall["id"],),
         )
+    conn.commit()
     return {"status": "rebuilt", "cycle": False, "order": order, "recall_id": recall["id"]}
 
 

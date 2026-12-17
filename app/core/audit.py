@@ -22,6 +22,8 @@ SAFE_REF_KEYS = {
     "fact_key",
     "run_id",
     "status_code",
+    "rule_key",
+    "job_id",
 }
 
 

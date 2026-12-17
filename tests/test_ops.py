@@ -127,7 +127,7 @@ def test_health_and_notice():
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["notice"] == SYNTHETIC_NOTICE
-    assert response.json()["pass"] == "1"
+    assert response.json()["pass"] == "2"
     assert SYNTHETIC_NOTICE in render_notice()
 
 
