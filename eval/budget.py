@@ -23,12 +23,13 @@ def budget_allows(estimate: int, cap: int = CAP, reserve: float = RESERVE) -> bo
 
 
 def estimate_final_suite() -> int:
-    """Preflight ceiling, counted before any call runs.
+    """Preflight ceiling for Meko calls, counted before any live call.
 
     Four arms. Each arm plays the fixtures, records conversation turns, and
-    searches the offline packs. Controls cover the null replay, the D8 publish
-    and read-back, and the stale-fact probes. The measured count is reported
-    next to this ceiling; the guard blocks a ceiling above the usable budget.
+    searches packs. Controls cover the D8 publish and read-back and the
+    stale-fact probes. The measured Meko count is checked against this same
+    usable budget while the run is in progress. LLM calls are reported
+    separately and are not part of the ceiling.
     """
     per_arm = 24
     controls = 12

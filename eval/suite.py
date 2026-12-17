@@ -1,4 +1,8 @@
-"""Offline four-arm matrix. Expected sets are loaded from fixtures, not from the recall query."""
+"""Four-arm matrix. Expected sets are loaded from fixtures, not from the recall query.
+
+`--offline` stays on OfflineLLM and InMemoryMeko. `--live` uses the configured
+model adapter and the configured Meko client, one fresh client per arm.
+"""
 
 from __future__ import annotations
 
@@ -36,8 +40,8 @@ ARM_NAMES = {
 
 
 class _Counter:
-    def __init__(self) -> None:
-        self.inner = OfflineLLM()
+    def __init__(self, inner) -> None:
+        self.inner = inner
         self.calls = 0
 
     def complete(self, request):
@@ -45,17 +49,68 @@ class _Counter:
         return self.inner.complete(request)
 
 
+class _CountingMeko:
+    """Record each Meko operation. The inner client can be the double or the HTTP client."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+        self.calls: list[dict[str, Any]] = []
+
+    def close(self) -> None:
+        close = getattr(self._inner, "close", None)
+        if callable(close):
+            close()
+
+    def __getattr__(self, name: str):
+        target = getattr(self._inner, name)
+        if not callable(target):
+            return target
+
+        def wrapped(*args, **kwargs):
+            self.calls.append({"tool": name, "datapack_id": kwargs.get("datapack_id")})
+            return target(*args, **kwargs)
+
+        return wrapped
+
+
+def _offline_llm():
+    return OfflineLLM()
+
+
+def _offline_meko():
+    return InMemoryMeko()
+
+
+def _live_llm():
+    from app.agents.llm import build_llm
+
+    return build_llm()
+
+
+def _live_meko():
+    from app.context.memory import build_meko
+
+    return build_meko()
+
+
+def _factories(offline: bool, llm_factory, meko_factory):
+    if offline:
+        return _offline_llm, _offline_meko
+    return llm_factory or _live_llm, meko_factory or _live_meko
+
+
 def execute(
     conn,
     output_dir: Path,
     *,
     offline: bool = True,
+    llm_factory=None,
+    meko_factory=None,
     estimate: int | None = None,
 ) -> dict[str, Any]:
-    if not offline:
-        raise RuntimeError("live eval is not dispatched; pass --offline")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    mode = "offline" if offline else "live"
     planned = estimate_final_suite() if estimate is None else int(estimate)
     run_id = uuid.uuid4().hex[:12]
     rows: list[dict[str, Any]] = []
@@ -64,51 +119,57 @@ def execute(
         notes.append(
             f"Preflight estimate {planned} exceeds the usable budget {USABLE}. No arm was started."
         )
-        summary = _summary(run_id, rows, notes, planned, 0, 0, blocked=True)
-        _write(output_dir, rows, summary)
-        return {
-            "blocked": True,
-            "estimate": planned,
-            "usable": USABLE,
-            "rows": rows,
-            "csv": str(output_dir / "final.csv"),
-            "summary": str(output_dir / "final-summary.md"),
-            "run_id": run_id,
-        }
+        summary = _summary(run_id, rows, notes, planned, 0, 0, blocked=True, mode=mode)
+        paths = _write(output_dir, rows, summary, mode=mode, llm_calls=0, meko_calls=0)
+        return _result(True, planned, rows, run_id, mode, 0, 0, paths)
+    llm_factory, meko_factory = _factories(offline, llm_factory, meko_factory)
     measured_calls = 0
     llm_calls = 0
     try:
         for arm in ARMS:
-            arm_llm = _Counter()
-            meko = InMemoryMeko()
-            token = uuid.uuid4().hex[:8]
-            _score_conflicts(conn, rows, arm, token, arm_llm, meko)
-            _score_heldout(conn, rows, arm, token, arm_llm, meko)
-            d4 = _score_d4(conn, rows, arm, token, arm_llm, meko)
-            _score_d6(conn, rows, arm, token, meko)
-            if arm == "C":
-                _score_controls(conn, rows, d4, arm_llm, meko, notes)
-                _score_d8_full(conn, rows, meko, notes)
-            else:
-                _score_d8_without(conn, rows, arm, meko)
-            measured_calls += len(meko.calls)
-            llm_calls += arm_llm.calls
-            if measured_calls + llm_calls > USABLE:
-                raise BudgetExceeded(measured_calls + llm_calls)
+            arm_llm = _Counter(llm_factory())
+            meko = _CountingMeko(meko_factory())
+            token = f"{run_id}-{arm}-{uuid.uuid4().hex[:8]}"
+            try:
+                _score_conflicts(conn, rows, arm, token, arm_llm, meko)
+                _score_heldout(conn, rows, arm, token, arm_llm, meko)
+                d4 = _score_d4(conn, rows, arm, token, arm_llm, meko)
+                _score_d6(conn, rows, arm, token, meko)
+                if arm == "C":
+                    _score_controls(conn, rows, d4, arm_llm, meko, notes, mode)
+                    _score_d8_full(conn, rows, meko, notes)
+                else:
+                    _score_d8_without(conn, rows, arm, meko)
+            finally:
+                llm_calls += arm_llm.calls
+                measured_calls += len(meko.calls)
+                meko.close()
+            if measured_calls > USABLE:
+                raise BudgetExceeded(measured_calls)
     except BudgetExceeded:
-        notes.append("Run stopped because measured calls passed the usable budget.")
-        summary = _summary(run_id, rows, notes, planned, llm_calls, measured_calls, blocked=True)
-        _write(output_dir, rows, summary)
+        notes.append("Run stopped because measured Meko calls passed the usable budget.")
+        summary = _summary(run_id, rows, notes, planned, llm_calls, measured_calls, blocked=True, mode=mode)
+        _write(output_dir, rows, summary, mode=mode, llm_calls=llm_calls, meko_calls=measured_calls)
         raise
-    summary = _summary(run_id, rows, notes, planned, llm_calls, measured_calls, blocked=False)
-    paths = _write(output_dir, rows, summary)
+    except Exception as exc:
+        notes.append(f"Run stopped: {type(exc).__name__}.")
+        summary = _summary(run_id, rows, notes, planned, llm_calls, measured_calls, blocked=True, mode=mode)
+        _write(output_dir, rows, summary, mode=mode, llm_calls=llm_calls, meko_calls=measured_calls)
+        raise
+    summary = _summary(run_id, rows, notes, planned, llm_calls, measured_calls, blocked=False, mode=mode)
+    paths = _write(output_dir, rows, summary, mode=mode, llm_calls=llm_calls, meko_calls=measured_calls)
+    return _result(False, planned, rows, run_id, mode, llm_calls, measured_calls, paths)
+
+
+def _result(blocked, planned, rows, run_id, mode, llm_calls, meko_calls, paths) -> dict[str, Any]:
     return {
-        "blocked": False,
+        "blocked": blocked,
+        "mode": mode,
         "estimate": planned,
         "usable": USABLE,
         "rows": rows,
         "llm_calls": llm_calls,
-        "meko_calls": measured_calls,
+        "meko_calls": meko_calls,
         "tokens_estimated": llm_calls * TOKEN_ESTIMATE,
         "tokens_measured": 0,
         "run_id": run_id,
@@ -410,7 +471,7 @@ def _score_d8_full(conn, rows, meko, notes: list[str]) -> None:
     _add(rows, "C", "D8", "revoked_rejected", int(revoked), 1, False)
 
 
-def _score_controls(conn, rows, d4, llm, meko, notes: list[str]) -> None:
+def _score_controls(conn, rows, d4, llm, meko, notes: list[str], mode: str) -> None:
     played = d4["played"]
     case_id = played["case_id"]
     manifest = _latest_manifest(conn, case_id, "A1")
@@ -430,7 +491,7 @@ def _score_controls(conn, rows, d4, llm, meko, notes: list[str]) -> None:
     _add(rows, "control", "D4", "stale_exposure", containing, len(probes), False)
     value = stale_exposure(containing, len(probes))
     notes.append(
-        "Null replay compared two offline completions of the saved manifest and did not publish either one. "
+        f"Null replay compared two {mode} completions of the saved manifest and did not publish either one. "
         f"Stale exposure {value}."
     )
 
@@ -611,7 +672,7 @@ def _add(rows, arm, fixture, metric, numerator, denominator, held_out: bool) -> 
     )
 
 
-def _summary(run_id, rows, notes, estimate, llm_calls, meko_calls, *, blocked: bool) -> str:
+def _summary(run_id, rows, notes, estimate, llm_calls, meko_calls, *, blocked: bool, mode: str) -> str:
     development = [row for row in rows if row["held_out"] == "no"]
     held = [row for row in rows if row["held_out"] == "yes"]
     failures = [
@@ -630,8 +691,8 @@ def _summary(run_id, rows, notes, estimate, llm_calls, meko_calls, *, blocked: b
         "",
         "Synthetic data only. Not for clinical use.",
         "",
-        f"Run `{run_id}`. Mode: offline.",
-        f"Preflight estimate: {estimate} calls. Usable budget: {USABLE} of 1000 after a 20% rehearsal reserve.",
+        f"Run `{run_id}`. Mode: {mode}.",
+        f"Preflight Meko estimate: {estimate} calls. Usable Meko budget: {USABLE} of 1000 after a 20% rehearsal reserve.",
         f"Blocked before execution: {'yes' if blocked and not rows else 'no'}.",
         "",
         "## Development",
@@ -657,13 +718,25 @@ def _summary(run_id, rows, notes, estimate, llm_calls, meko_calls, *, blocked: b
             "## Tokens",
             "",
             f"Measured tokens: 0. Estimated tokens: {llm_calls * TOKEN_ESTIMATE} "
-            f"({TOKEN_ESTIMATE} per offline model call, {llm_calls} calls).",
-            f"Measured Meko tool calls: {meko_calls}. These are offline double calls, not portal quota.",
+            f"({TOKEN_ESTIMATE} per model call, {llm_calls} calls).",
+            f"Measured LLM calls: {llm_calls}.",
+            f"Measured Meko calls: {meko_calls}. "
+            + (
+                "These are offline double calls, not portal quota."
+                if mode == "offline"
+                else "These are live Meko client calls and count against the usable budget."
+            ),
             "",
             "## Limitations",
             "",
-            "- Offline substitution. This run did not call Meko or OpenAI.",
-            "- One pass per arm. The plan's five live repeats are not in this offline file.",
+            (
+                "- Offline substitution. This run did not call Meko or OpenAI."
+                if mode == "offline"
+                else "- Live mode used the configured Meko client and the configured model adapter. "
+                "Each arm opened its own client. Run keys include the suite id and the arm, "
+                "and each agent turn calls conversation_add_message."
+            ),
+            "- One pass per arm. The plan's five repeats are not in this file.",
             "- Arm B is a newest-receipt projection over the same ledger. It does not rewrite stored facts.",
             "- The ledger in this run is local PostgreSQL. The free-tier datapack returned an empty YSQL connection string.",
             "- Usability timing was not collected from outside readers.",
@@ -688,15 +761,44 @@ def _table(rows: list[dict[str, Any]]) -> str:
     return "\n".join([header, rule, *body])
 
 
-def _write(output_dir: Path, rows: list[dict[str, Any]], summary: str) -> dict[str, str]:
+def _write(
+    output_dir: Path,
+    rows: list[dict[str, Any]],
+    summary: str,
+    *,
+    mode: str,
+    llm_calls: int,
+    meko_calls: int,
+) -> dict[str, str]:
     csv_path = output_dir / "final.csv"
     summary_path = output_dir / "final-summary.md"
+    fieldnames = [
+        "arm",
+        "fixture",
+        "metric",
+        "numerator",
+        "denominator",
+        "value",
+        "held_out",
+        "mode",
+        "llm_calls",
+        "meko_calls",
+    ]
+    source = rows or [
+        {
+            "arm": "run",
+            "fixture": "budget",
+            "metric": "not_started",
+            "numerator": 0,
+            "denominator": 0,
+            "value": "",
+            "held_out": "no",
+        }
+    ]
     with csv_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(
-            handle,
-            fieldnames=["arm", "fixture", "metric", "numerator", "denominator", "value", "held_out"],
-        )
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in source:
+            writer.writerow({**row, "mode": mode, "llm_calls": llm_calls, "meko_calls": meko_calls})
     summary_path.write_text(summary, encoding="utf-8")
     return {"csv": str(csv_path), "summary": str(summary_path)}

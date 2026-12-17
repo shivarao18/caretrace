@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import httpx
 from pydantic import BaseModel, Field
 
+from app.config import Settings, get_settings
 from app.context.packs import PAYER_FIELDS
 
 FIXED_MODEL = "caretrace-fixed-v1"
@@ -97,6 +98,22 @@ class OpenAIAdapter:
             citations=list(parsed.get("citations") or []),
             model=self._model,
         )
+
+
+def build_llm(settings: Settings | None = None):
+    """Return the configured model adapter. `CARETRACE_LLM=openai` selects OpenAI."""
+    settings = settings or get_settings()
+    provider = (settings.caretrace_llm or "offline").strip().lower()
+    if provider in {"", "offline"}:
+        return OfflineLLM()
+    if provider == "openai":
+        if not settings.openai_api_key:
+            raise RuntimeError(
+                "OPENAI_API_KEY is not configured. Set it in the environment or .env "
+                "before a live run with CARETRACE_LLM=openai."
+            )
+        return OpenAIAdapter(api_key=settings.openai_api_key, model=settings.openai_model)
+    raise RuntimeError(f"CARETRACE_LLM={provider} is not supported. Use offline or openai.")
 
 
 def render_offline(request: LLMRequest, *, bad_citation: bool = False) -> LLMResponse:

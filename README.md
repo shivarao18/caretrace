@@ -42,6 +42,7 @@ python -m app demo --fresh
 python -m pytest -q
 python -m app smoke --live
 python -m eval.run --suite final --offline
+python -m eval.run --suite final --live
 ```
 
 `python -m app doctor` checks the database, the allowed datapacks, the demo time zone, and Meko reachability. It prints host, database, and user. It does not print keys or passwords.
@@ -52,7 +53,9 @@ python -m eval.run --suite final --offline
 
 `python -m app smoke --live` runs the Meko spike in a disposable synthetic datapack: memory write and search, conversation create, add, and get, knowledge upload and search, an artifact SHA-256 round trip, and the trace reference returned with the conversation. It exits if no API key is configured. Quota that the public API does not expose is read in the Meko portal under Settings > Usage.
 
-`python -m eval.run --suite final --offline` runs arms Isolated, Shared Meko, Recency, and CareTrace, plus a null replay and the stale-fact probes. It writes `eval/results/final.csv` and `eval/results/final-summary.md`. Held-out H1–H4 are a separate section. The preflight estimate must fit in 800 calls (1,000 cap, 20% rehearsal reserve). `--live` is refused so the free tier stays unused.
+`python -m eval.run --suite final --offline` runs arms Isolated, Shared Meko, Recency, and CareTrace, plus a null replay and the stale-fact probes, on the local doubles. It writes `eval/results/final.csv` and `eval/results/final-summary.md`. Held-out H1–H4 are a separate section. The preflight Meko estimate must fit in 800 calls (1,000 cap, 20% rehearsal reserve). Measured Meko calls use that same ceiling. `llm_calls`, `meko_calls`, and `mode` are in the CSV and the summary.
+
+`python -m eval.run --suite final --live` runs the same suite against the configured Meko client. Set `MEKO_API_KEY` first. When `CARETRACE_LLM=openai`, set `OPENAI_API_KEY` as well. If a required value is missing, the command exits before it calls Meko or OpenAI. Each arm opens its own client, and agent turns call `conversation_add_message`. This command spends portal quota.
 
 ## Live keys
 
@@ -63,7 +66,7 @@ python -m app doctor
 python -m app smoke --live
 ```
 
-`CARETRACE_LLM=openai` selects the live model adapter for an agent run. Pytest, the offline eval, and `demo --fresh` keep the deterministic double regardless of that value.
+`CARETRACE_LLM=openai` selects the OpenAI adapter for an agent run and for `python -m eval.run --suite final --live`. Pytest, `python -m eval.run --suite final --offline`, and `demo --fresh` keep the deterministic double regardless of that value.
 
 ## Layout
 

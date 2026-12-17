@@ -1,4 +1,4 @@
-"""In-memory Meko double. Same operations as the HTTP client, with no network."""
+"""In-memory Meko double, and the factory for the configured live client."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import base64
 import hashlib
 import uuid
 from typing import Any
+
+from app.config import Settings, get_settings
 
 
 class InMemoryMeko:
@@ -251,3 +253,19 @@ class InMemoryMeko:
                 "datapack_id": arguments.get("datapack_id"),
             }
         )
+
+
+def build_meko(settings: Settings | None = None):
+    """Return the live Meko HTTP client. The key is required and is not logged."""
+    settings = settings or get_settings()
+    if not settings.meko_api_key:
+        raise RuntimeError(
+            "MEKO_API_KEY is not configured. Set it in the environment or .env before a live run."
+        )
+    from app.context.http import MekoHttpClient
+
+    return MekoHttpClient(
+        mcp_url=settings.meko_mcp_url,
+        rest_url=settings.meko_rest_url,
+        api_key=settings.meko_api_key,
+    )

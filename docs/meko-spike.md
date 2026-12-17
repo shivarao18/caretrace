@@ -28,4 +28,4 @@ Settings > Usage on Dec 17, 2026, free tier:
 | KB searches | 0/1.0K |
 | Memory adds | 1/10K |
 
-`pytest`, `python -m eval.run --suite final --offline`, and `python -m app demo --fresh` use the local double and do not spend this quota. `python -m app smoke --live` does. The eval preflight keeps a 20% rehearsal reserve under the 1,000-call cap (800 usable).
+`pytest`, `python -m eval.run --suite final --offline`, and `python -m app demo --fresh` use the local double and do not spend this quota. `python -m app smoke --live` and `python -m eval.run --suite final --live` do. The eval preflight and the measured Meko count keep a 20% rehearsal reserve under the 1,000-call cap (800 usable). LLM calls are reported separately.
