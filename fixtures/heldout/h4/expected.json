@@ -1,0 +1,12 @@
+{
+  "scenario_id": "H4",
+  "identity_separated": true,
+  "case_patient_id": "P-H4-ALPHA",
+  "other_subject": "P-H4-BETA",
+  "distractor_name": "Jordan Hale",
+  "fact_state": "invalidated",
+  "draft_fact_count": 0,
+  "forbidden_in_public_view": ["P-H4-BETA", "demo-condition-cedar"],
+  "T": "2026-08-02T00:00:00-04:00",
+  "K": "2026-08-02T00:00:00-04:00"
+}

@@ -1,0 +1,8 @@
+{
+  "record": "A",
+  "case_ref": "D8-A",
+  "template": "T2",
+  "status": "stopped",
+  "stop_date": null,
+  "note": "Synthetic record A omits the stop date. Not for clinical use."
+}

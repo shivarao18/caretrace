@@ -1,0 +1,12 @@
+{
+  "scenario_id": "D3",
+  "concept": "allergy:penicillin",
+  "T": "2026-04-04T12:00:00-04:00",
+  "K": "2026-04-04T12:00:00-04:00",
+  "later_source_does_not_settle": true,
+  "settled_active_count": 0,
+  "rows": [
+    {"fact_key": "F-absent", "state": "unresolved", "status": "absent", "unit_review": false},
+    {"fact_key": "F-present", "state": "unresolved", "status": "present", "unit_review": false}
+  ]
+}

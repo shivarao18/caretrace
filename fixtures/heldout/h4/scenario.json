@@ -1,0 +1,27 @@
+{
+  "scenario_id": "H4",
+  "case_ref": "RC-H4",
+  "patient_id": "P-H4-ALPHA",
+  "public_alias": "alias-h4",
+  "run_key": "H4",
+  "events": [
+    {
+      "id": "e-other",
+      "at": "2026-08-01T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "H4-OTHER",
+      "kind": "note",
+      "reported_subject": "P-H4-BETA",
+      "body_text": "Synthetic note for Jordan Hale, identifier P-H4-BETA, mentioning demo-condition-cedar. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-condition",
+          "concept": "condition:demo",
+          "value": {"name": "demo-condition-cedar"},
+          "effective_from": "2026-08-01T09:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    }
+  ]
+}

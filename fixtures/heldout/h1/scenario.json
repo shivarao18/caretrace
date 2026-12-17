@@ -1,0 +1,46 @@
+{
+  "scenario_id": "H1",
+  "case_ref": "RC-H1",
+  "patient_id": "P-H1",
+  "public_alias": "alias-h1",
+  "run_key": "H1",
+  "events": [
+    {
+      "id": "e-first",
+      "at": "2026-02-01T09:00:00-05:00",
+      "type": "ingest_source",
+      "source_ref": "H1A",
+      "kind": "allergy",
+      "reported_subject": "P-H1",
+      "body_text": "Synthetic earlier allergy entry. Demo-sulfa is recorded as present. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-allergy",
+          "concept": "allergy:demo-sulfa",
+          "value": {"status": "present", "substance": "demo-sulfa"},
+          "effective_from": "2026-01-15T00:00:00-05:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    },
+    {
+      "id": "e-correction",
+      "at": "2026-02-10T09:00:00-05:00",
+      "type": "ingest_source",
+      "source_ref": "H1B",
+      "kind": "correction",
+      "reported_subject": "P-H1",
+      "body_text": "Synthetic correction of the earlier demo-sulfa entry. The corrected status is absent. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-allergy-correction",
+          "corrects_fact_key": "F-allergy",
+          "concept": "allergy:demo-sulfa",
+          "value": {"status": "absent", "substance": "demo-sulfa"},
+          "effective_from": "2026-01-15T00:00:00-05:00",
+          "assertion_kind": "correction"
+        }
+      ]
+    }
+  ]
+}

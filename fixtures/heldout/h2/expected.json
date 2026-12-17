@@ -1,0 +1,12 @@
+{
+  "scenario_id": "H2",
+  "concept": "lab:copied-number",
+  "T": "2026-05-02T00:00:00-04:00",
+  "K": "2026-05-02T00:00:00-04:00",
+  "unit_review": true,
+  "settled_active_count": 0,
+  "rows": [
+    {"fact_key": "F-mg", "state": "unresolved", "unit": "mg/dL", "unit_review": true, "amount": 4.2},
+    {"fact_key": "F-mmol", "state": "unresolved", "unit": "mmol/L", "unit_review": true, "amount": 4.2}
+  ]
+}

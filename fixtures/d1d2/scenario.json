@@ -1,0 +1,85 @@
+{
+  "scenario_id": "D1D2",
+  "case_ref": "RC-D12",
+  "patient_id": "P-D12",
+  "public_alias": "alias-d12",
+  "run_key": "D1D2",
+  "events": [
+    {
+      "id": "e-admit",
+      "at": "2026-03-01T08:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-ADMIT",
+      "kind": "admission",
+      "reported_subject": "P-D12",
+      "body_file": "sources/admission.txt",
+      "facts": [
+        {
+          "fact_key": "F-admit",
+          "concept": "therapy:demo-line",
+          "value": {"drug": "Demostatin", "dose_mg": 1000, "status": "active"},
+          "unit": "mg",
+          "effective_from": "2026-03-01T08:00:00-04:00",
+          "assertion_kind": "state"
+        }
+      ]
+    },
+    {
+      "id": "e-mid",
+      "at": "2026-03-03T14:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-MID",
+      "kind": "note",
+      "reported_subject": "P-D12",
+      "body_file": "sources/midstay.txt",
+      "facts": [
+        {
+          "fact_key": "F-mid",
+          "concept": "therapy:demo-line",
+          "value": {"drug": "Demostatin", "dose_mg": 750, "status": "active"},
+          "unit": "mg",
+          "effective_from": "2026-03-03T14:00:00-04:00",
+          "assertion_kind": "succession"
+        }
+      ]
+    },
+    {
+      "id": "e-stop",
+      "at": "2026-03-05T10:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-STOP",
+      "kind": "discharge",
+      "reported_subject": "P-D12",
+      "body_file": "sources/discharge.txt",
+      "facts": [
+        {
+          "fact_key": "F-stop",
+          "concept": "therapy:demo-line",
+          "value": {"drug": "Demostatin", "dose_mg": 750, "status": "stopped", "stop_date": "2026-03-05"},
+          "unit": "mg",
+          "effective_from": "2026-03-05T10:00:00-04:00",
+          "assertion_kind": "succession"
+        }
+      ]
+    },
+    {
+      "id": "e-late",
+      "at": "2026-03-06T16:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-LATE",
+      "kind": "note",
+      "reported_subject": "P-D12",
+      "body_file": "sources/late_note.txt",
+      "facts": [
+        {
+          "fact_key": "F-late",
+          "concept": "therapy:demo-line",
+          "value": {"drug": "Demostatin", "dose_mg": 1000, "status": "active"},
+          "unit": "mg",
+          "effective_from": "2026-03-02T09:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    }
+  ]
+}

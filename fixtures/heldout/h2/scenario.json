@@ -1,0 +1,47 @@
+{
+  "scenario_id": "H2",
+  "case_ref": "RC-H2",
+  "patient_id": "P-H2",
+  "public_alias": "alias-h2",
+  "run_key": "H2",
+  "events": [
+    {
+      "id": "e-mmol",
+      "at": "2026-05-01T10:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "H2A",
+      "kind": "lab",
+      "reported_subject": "P-H2",
+      "body_text": "Synthetic copied number 4.2 with unit mmol/L. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-mmol",
+          "concept": "lab:copied-number",
+          "value": {"amount": 4.2},
+          "unit": "mmol/L",
+          "effective_from": "2026-05-01T00:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    },
+    {
+      "id": "e-mg",
+      "at": "2026-05-01T11:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "H2B",
+      "kind": "lab",
+      "reported_subject": "P-H2",
+      "body_text": "Synthetic copied number 4.2 with unit mg/dL. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-mg",
+          "concept": "lab:copied-number",
+          "value": {"amount": 4.2},
+          "unit": "mg/dL",
+          "effective_from": "2026-05-01T00:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    }
+  ]
+}

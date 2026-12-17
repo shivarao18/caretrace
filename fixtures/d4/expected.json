@@ -1,0 +1,48 @@
+{
+  "scenario_id": "D4",
+  "affected_logical_ids": ["A1", "A2", "A3", "A4"],
+  "excluded_logical_ids": ["A5", "A-RETRIEVED"],
+  "follow_up_logical_ids": ["A4"],
+  "follow_up_count": 1,
+  "follow_up_owner": "reviewer",
+  "recall_opens": true,
+  "replay_order": ["A1", "A2", "A3", "A4"],
+  "a5_version": 1,
+  "a5_action_state": "unaffected",
+  "forbidden_in_public_recall": ["P02"],
+  "a1_original_prose": "The discharge summary includes a potassium result from report L7.",
+  "a1_revised_prose": "The cited report could not be matched to this record. Verify the source before using the result.",
+  "a3_contract": {
+    "artifact": "A3",
+    "version": 1,
+    "agent": "call_preparation",
+    "direct_inputs": ["A2"],
+    "affected_path": ["F1", "A1", "A2", "A3"],
+    "action_state": "queued",
+    "review_state": "paused",
+    "next_action": "review_revision"
+  },
+  "action_outcomes": {
+    "A1": {"original_action_state": "draft", "disposition": "revision_proposed", "new_action_state": "draft"},
+    "A2": {"original_action_state": "approved", "disposition": "approval_suspended", "new_action_state": "draft"},
+    "A3": {"original_action_state": "queued", "disposition": "dispatch_paused", "new_action_state": "draft"},
+    "A4": {"original_action_state": "delivered", "disposition": "follow_up_open", "owner": "reviewer", "new_action_state": "draft"}
+  },
+  "knowledge_checks": [
+    {
+      "name": "before_report",
+      "T": "2026-06-10T09:15:00-04:00",
+      "K": "2026-06-10T09:15:00-04:00",
+      "concept": "lab:potassium",
+      "states": ["unresolved"],
+      "draft_count": 1
+    },
+    {
+      "name": "after_mismatch",
+      "T": "2026-06-10T10:30:00-04:00",
+      "K": "2026-06-10T10:30:00-04:00",
+      "concept": "lab:potassium",
+      "draft_count": 0
+    }
+  ]
+}

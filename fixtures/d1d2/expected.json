@@ -1,0 +1,72 @@
+{
+  "scenario_id": "D1D2",
+  "concept": "therapy:demo-line",
+  "late_note_does_not_overwrite_stop": true,
+  "snapshots": [
+    {
+      "name": "after_admission",
+      "T": "2026-03-02T12:00:00-04:00",
+      "K": "2026-03-02T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-admit", "state": "active", "status": "active", "dose_mg": 1000}
+      ]
+    },
+    {
+      "name": "historical_early_window_after_dose_change_is_known",
+      "T": "2026-03-02T12:00:00-04:00",
+      "K": "2026-03-04T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-admit", "state": "active", "status": "active", "dose_mg": 1000}
+      ]
+    },
+    {
+      "name": "midstay_current",
+      "T": "2026-03-04T12:00:00-04:00",
+      "K": "2026-03-04T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-mid", "state": "active", "status": "active", "dose_mg": 750}
+      ]
+    },
+    {
+      "name": "stop_not_yet_known",
+      "T": "2026-03-05T12:00:00-04:00",
+      "K": "2026-03-04T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-mid", "state": "active", "status": "active", "dose_mg": 750}
+      ]
+    },
+    {
+      "name": "discharge_known",
+      "T": "2026-03-05T12:00:00-04:00",
+      "K": "2026-03-05T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-stop", "state": "active", "status": "stopped", "dose_mg": 750}
+      ]
+    },
+    {
+      "name": "after_late_note_stop_still_stopped",
+      "T": "2026-03-05T12:00:00-04:00",
+      "K": "2026-03-06T18:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-stop", "state": "active", "status": "stopped", "dose_mg": 750}
+      ]
+    },
+    {
+      "name": "late_note_visible_only_in_its_window",
+      "T": "2026-03-02T12:00:00-04:00",
+      "K": "2026-03-06T18:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-admit", "state": "active", "status": "active", "dose_mg": 1000},
+        {"fact_key": "F-late", "state": "active", "status": "active", "dose_mg": 1000}
+      ]
+    },
+    {
+      "name": "current_draft",
+      "T": "2026-03-07T12:00:00-04:00",
+      "K": "2026-03-07T12:00:00-04:00",
+      "rows": [
+        {"fact_key": "F-stop", "state": "active", "status": "stopped", "dose_mg": 750}
+      ]
+    }
+  ]
+}

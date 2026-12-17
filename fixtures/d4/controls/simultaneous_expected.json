@@ -1,0 +1,7 @@
+{
+  "control": "simultaneous_draft_write",
+  "writers": 2,
+  "accepted_writes": 1,
+  "rejected_writes": 1,
+  "rejection": "stale_revision"
+}

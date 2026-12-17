@@ -1,0 +1,8 @@
+{
+  "control": "duplicate_event",
+  "base_scenario": "D4",
+  "event_key": "d4-l7-mismatch",
+  "recall_count": 1,
+  "additional_items": 0,
+  "additional_jobs": 0
+}

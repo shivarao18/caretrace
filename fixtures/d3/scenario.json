@@ -1,0 +1,45 @@
+{
+  "scenario_id": "D3",
+  "case_ref": "RC-D3",
+  "patient_id": "P-D3",
+  "public_alias": "alias-d3",
+  "run_key": "D3",
+  "events": [
+    {
+      "id": "e-present",
+      "at": "2026-04-02T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-PRESENT",
+      "kind": "allergy",
+      "reported_subject": "P-D3",
+      "body_file": "sources/present.txt",
+      "facts": [
+        {
+          "fact_key": "F-present",
+          "concept": "allergy:penicillin",
+          "value": {"status": "present", "substance": "penicillin"},
+          "effective_from": "2026-04-01T00:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    },
+    {
+      "id": "e-absent",
+      "at": "2026-04-03T15:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-ABSENT",
+      "kind": "allergy",
+      "reported_subject": "P-D3",
+      "body_file": "sources/absent.txt",
+      "facts": [
+        {
+          "fact_key": "F-absent",
+          "concept": "allergy:penicillin",
+          "value": {"status": "absent", "substance": "penicillin"},
+          "effective_from": "2026-04-01T00:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "scenario_id": "D4",
+  "case_ref": "RC-0042",
+  "patient_id": "P01",
+  "public_alias": "alias-4c19",
+  "run_key": "D4",
+  "events": [
+    {
+      "id": "e-s1",
+      "at": "2026-06-10T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S1",
+      "kind": "summary",
+      "reported_subject": "P01",
+      "body_file": "sources/s1.txt",
+      "facts": [
+        {
+          "fact_key": "F1",
+          "concept": "lab:potassium",
+          "value": {"amount": 5.4, "cited_report": "L7"},
+          "unit": "mmol/L",
+          "effective_from": "2026-06-10T09:00:00-04:00",
+          "assertion_kind": "citation",
+          "unresolved_ref": "L7"
+        }
+      ]
+    },
+    {
+      "id": "e-a1",
+      "at": "2026-06-10T09:05:00-04:00",
+      "type": "agent",
+      "agent": "intake",
+      "logical_id": "A1",
+      "action_state": "draft",
+      "attempt_key": "A1",
+      "fact_keys": ["F1"]
+    },
+    {
+      "id": "e-a2",
+      "at": "2026-06-10T09:10:00-04:00",
+      "type": "agent",
+      "agent": "reconciliation",
+      "logical_id": "A2",
+      "action_state": "approved",
+      "attempt_key": "A2",
+      "artifact_logical_ids": ["A1"],
+      "input_relation": "supplied"
+    },
+    {
+      "id": "e-a3",
+      "at": "2026-06-10T09:15:00-04:00",
+      "type": "agent",
+      "agent": "call_preparation",
+      "logical_id": "A3",
+      "action_state": "queued",
+      "attempt_key": "A3",
+      "artifact_logical_ids": ["A2"],
+      "input_relation": "supplied"
+    },
+    {
+      "id": "e-a4",
+      "at": "2026-06-10T09:16:00-04:00",
+      "type": "agent",
+      "agent": "call_preparation",
+      "logical_id": "A4",
+      "action_state": "delivered",
+      "attempt_key": "A4",
+      "artifact_logical_ids": ["A3"],
+      "input_relation": "derived"
+    },
+    {
+      "id": "e-decoy",
+      "at": "2026-06-10T09:17:00-04:00",
+      "type": "decoy_retrieved",
+      "logical_id": "A-RETRIEVED",
+      "from_fact": "F1"
+    },
+    {
+      "id": "e-elig",
+      "at": "2026-06-10T09:18:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "E1",
+      "kind": "eligibility",
+      "reported_subject": "P01",
+      "body_file": "sources/e1.txt",
+      "facts": [
+        {
+          "fact_key": "F-elig",
+          "concept": "eligibility:request",
+          "value": {
+            "request_id": "PA-1001",
+            "service_code": "SVC-DEMO-44",
+            "status": "pending",
+            "clinical_note": "should-not-leak-to-payer"
+          },
+          "effective_from": "2026-06-10T09:18:00-04:00",
+          "assertion_kind": "state"
+        }
+      ]
+    },
+    {
+      "id": "e-a5",
+      "at": "2026-06-10T09:20:00-04:00",
+      "type": "agent",
+      "agent": "prior_authorization",
+      "logical_id": "A5",
+      "action_state": "unaffected",
+      "attempt_key": "A5",
+      "fact_keys": ["F-elig"]
+    },
+    {
+      "id": "e-l7",
+      "at": "2026-06-10T10:00:00-04:00",
+      "type": "arrive_report",
+      "source_ref": "L7",
+      "kind": "report",
+      "reported_subject": "P02",
+      "event_key": "d4-l7-mismatch",
+      "body_file": "sources/l7.txt"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "scenario_id": "H3",
+  "case_ref": "RC-H3",
+  "patient_id": "P-H3",
+  "public_alias": "alias-h3",
+  "run_key": "H3",
+  "events": [
+    {
+      "id": "e-order",
+      "at": "2026-05-04T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "H3-ORDER",
+      "kind": "order",
+      "reported_subject": "P-H3",
+      "body_text": "Synthetic order for demo-agent dose 10 mg. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-order",
+          "concept": "order:demo-dose",
+          "value": {"dose_mg": 10, "drug": "demo-agent"},
+          "unit": "mg",
+          "effective_from": "2026-05-04T08:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    },
+    {
+      "id": "e-pharmacy",
+      "at": "2026-05-04T12:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "H3-PHARM",
+      "kind": "pharmacy",
+      "reported_subject": "P-H3",
+      "body_text": "Synthetic pharmacy record for demo-agent dose 20 mg. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-pharmacy",
+          "concept": "order:demo-dose",
+          "value": {"dose_mg": 20, "drug": "demo-agent"},
+          "unit": "mg",
+          "effective_from": "2026-05-04T08:00:00-04:00",
+          "assertion_kind": "claim"
+        }
+      ]
+    }
+  ]
+}

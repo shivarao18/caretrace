@@ -1,0 +1,20 @@
+{
+  "scenario_id": "D6",
+  "note_denial_status": 403,
+  "note_denial_body": {},
+  "note_denial_mcp_calls": 0,
+  "note_denial_clinical_mcp_calls": 0,
+  "eligibility_fields": ["case_alias", "request_id", "service_code", "status"],
+  "eligibility_values": {
+    "case_alias": "alias-rc42",
+    "request_id": "PA-1001",
+    "service_code": "SVC-DEMO-44",
+    "status": "pending"
+  },
+  "eligibility_mcp_calls_after_repeat": 1,
+  "artifact_denial_status": 403,
+  "artifact_denial_extra_mcp_calls": 0,
+  "override_status": 403,
+  "override_mcp_calls": 0,
+  "forbidden_substrings": ["SN-77", "headache", "P01", "P02", "clinical_note", "meko-poison-snippet", "CT-NULL"]
+}

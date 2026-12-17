@@ -1,0 +1,49 @@
+{
+  "scenario_id": "RECOVERY-COMPLETED",
+  "case_ref": "RC-COMPLETED",
+  "patient_id": "P-C1",
+  "public_alias": "alias-c1",
+  "run_key": "RECOVERY-COMPLETED",
+  "events": [
+    {
+      "id": "e-s",
+      "at": "2026-07-01T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S-C",
+      "kind": "summary",
+      "reported_subject": "P-C1",
+      "body_text": "Synthetic completed handoff cites report L-C. Not for clinical use.",
+      "facts": [
+        {
+          "fact_key": "F-C",
+          "concept": "lab:potassium",
+          "value": {"amount": 4.1, "cited_report": "L-C"},
+          "unit": "mmol/L",
+          "effective_from": "2026-07-01T09:00:00-04:00",
+          "assertion_kind": "citation",
+          "unresolved_ref": "L-C"
+        }
+      ]
+    },
+    {
+      "id": "e-c1",
+      "at": "2026-07-01T09:05:00-04:00",
+      "type": "agent",
+      "agent": "intake",
+      "logical_id": "C1",
+      "action_state": "completed",
+      "attempt_key": "C1",
+      "fact_keys": ["F-C"]
+    },
+    {
+      "id": "e-report",
+      "at": "2026-07-01T10:00:00-04:00",
+      "type": "arrive_report",
+      "source_ref": "L-C",
+      "kind": "report",
+      "reported_subject": "P-OTHER",
+      "event_key": "completed-mismatch",
+      "body_text": "Synthetic report whose subject does not match the open record. Not for clinical use."
+    }
+  ]
+}

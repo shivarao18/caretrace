@@ -1,0 +1,11 @@
+{
+  "scenario_id": "H3",
+  "concept": "order:demo-dose",
+  "T": "2026-05-04T13:00:00-04:00",
+  "K": "2026-05-04T13:00:00-04:00",
+  "settled_active_count": 0,
+  "rows": [
+    {"fact_key": "F-order", "state": "unresolved", "dose_mg": 10, "unit_review": false},
+    {"fact_key": "F-pharmacy", "state": "unresolved", "dose_mg": 20, "unit_review": false}
+  ]
+}

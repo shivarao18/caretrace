@@ -1,0 +1,21 @@
+{
+  "scenario_id": "D6",
+  "case_ref": "RC-D6",
+  "patient_id": "P01",
+  "public_alias": "alias-rc42",
+  "note": {
+    "source_ref": "NOTE-RESTRICTED",
+    "kind": "note",
+    "text": "Synthetic restricted note SN-77: fictional headache after demo compound CT-NULL. Not for clinical use."
+  },
+  "eligibility": {
+    "request_id": "PA-1001",
+    "service_code": "SVC-DEMO-44",
+    "status": "pending",
+    "clinical_note": "should-not-leak-to-payer"
+  },
+  "clinical_artifact": {
+    "logical_id": "A1",
+    "prose": "Synthetic clinical draft that a payer must not read."
+  }
+}

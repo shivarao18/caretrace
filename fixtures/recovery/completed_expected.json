@@ -1,0 +1,8 @@
+{
+  "logical_id": "C1",
+  "original_action_state": "completed",
+  "disposition": "escalated",
+  "owner": "reviewer",
+  "new_action_state": "draft",
+  "audit_action": "correction_escalated"
+}

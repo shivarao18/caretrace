@@ -1,0 +1,10 @@
+{
+  "control": "matching_identity",
+  "recall_opens": false,
+  "jobs": 0,
+  "artifact_logical_ids": ["A1", "A2", "A3", "A4", "A5"],
+  "fact_state_at_0915": "unresolved",
+  "fact_state_after_report": "active",
+  "K_before": "2026-06-10T09:15:00-04:00",
+  "K_after": "2026-06-10T10:30:00-04:00"
+}

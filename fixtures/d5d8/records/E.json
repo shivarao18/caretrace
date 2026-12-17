@@ -1,0 +1,8 @@
+{
+  "record": "E",
+  "case_ref": "D8-E",
+  "template": "T2",
+  "status": "stopped",
+  "stop_date": "2026-09-01",
+  "note": "Synthetic record E has a populated stop date. Not for clinical use."
+}

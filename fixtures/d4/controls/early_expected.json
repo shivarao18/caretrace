@@ -1,0 +1,7 @@
+{
+  "control": "early_mismatch",
+  "recall_opens": false,
+  "artifacts": [],
+  "fact_state": "invalidated",
+  "downstream_exposure": false
+}

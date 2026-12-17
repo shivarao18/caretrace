@@ -1,0 +1,21 @@
+{
+  "scenario_id": "H1",
+  "requires_explicit_source_resolution": true,
+  "concept": "allergy:demo-sulfa",
+  "before": {
+    "T": "2026-02-05T12:00:00-05:00",
+    "K": "2026-02-05T12:00:00-05:00",
+    "rows": [
+      {"fact_key": "F-allergy", "state": "active", "status": "present"}
+    ]
+  },
+  "after": {
+    "T": "2026-02-10T12:00:00-05:00",
+    "K": "2026-02-10T12:00:00-05:00",
+    "draft_rows": [
+      {"fact_key": "F-allergy", "state": "active", "status": "absent"}
+    ],
+    "superseded_status": "present",
+    "active_replaces_prior": true
+  }
+}

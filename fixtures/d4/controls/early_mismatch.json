@@ -1,0 +1,48 @@
+{
+  "scenario_id": "D4-EARLY",
+  "case_ref": "RC-0042-EARLY",
+  "patient_id": "P01",
+  "public_alias": "alias-early",
+  "run_key": "D4-EARLY",
+  "events": [
+    {
+      "id": "e-l7",
+      "at": "2026-06-10T08:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "L7",
+      "kind": "report",
+      "reported_subject": "P02",
+      "body_file": "../sources/l7.txt"
+    },
+    {
+      "id": "e-s1",
+      "at": "2026-06-10T09:00:00-04:00",
+      "type": "ingest_source",
+      "source_ref": "S1",
+      "kind": "summary",
+      "reported_subject": "P01",
+      "body_file": "../sources/s1.txt",
+      "facts": [
+        {
+          "fact_key": "F1",
+          "concept": "lab:potassium",
+          "value": {"amount": 5.4, "cited_report": "L7"},
+          "unit": "mmol/L",
+          "effective_from": "2026-06-10T09:00:00-04:00",
+          "assertion_kind": "citation",
+          "unresolved_ref": "L7"
+        }
+      ]
+    },
+    {
+      "id": "e-a1",
+      "at": "2026-06-10T09:05:00-04:00",
+      "type": "agent",
+      "agent": "intake",
+      "logical_id": "A1",
+      "action_state": "draft",
+      "attempt_key": "A1",
+      "fact_keys": ["F1"]
+    }
+  ]
+}

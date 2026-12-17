@@ -1,0 +1,8 @@
+{
+  "record": "D",
+  "case_ref": "D8-D",
+  "template": "T2",
+  "status": "stopped",
+  "stop_date": null,
+  "note": "Synthetic record D is a new session with the same missing stop date. Not for clinical use."
+}

@@ -1,0 +1,8 @@
+{
+  "record": "C",
+  "case_ref": "D8-C",
+  "template": "T2",
+  "status": "stopped",
+  "stop_date": null,
+  "note": "Synthetic record C omits the stop date. A retry of C is the same incident. Not for clinical use."
+}
