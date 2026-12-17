@@ -57,8 +57,16 @@ The offline Meko double and the HTTP client implement the same operations. `pyte
 
 ## Fixtures
 
-Answer keys were written from the scenario design, not by querying the recall edges. `fixtures/checksums.sha256` covers every fixture file except itself. Changing an answer key requires updating that manifest on purpose. Held-out H1–H4 use the same general policy as the development scenarios. D5/D8 records and their answer key are frozen here; the approval and clean-session workflow is Pass 2. The `rules` and `rule_incidents` tables, and the broker's approved-rule read, are already in place.
+Answer keys were written from the scenario design, not by querying the recall edges. `fixtures/checksums.sha256` covers every fixture file except itself. Changing an answer key requires updating that manifest on purpose. Held-out H1–H4 use the same general policy as the development scenarios. D5/D8 records and their answer key are frozen here. The `rules` and `rule_incidents` tables were created in Pass 1. Pass 2 runs the approval workflow on top of them.
 
-## Deferred to Pass 2
+## Pass 2
 
-HTTP routes other than `/health`, the SVG graph, reviewer actions, D8 publish and retrieval, the four-arm eval runner, and `demo --fresh`.
+The HTTP session is a local cookie or the `X-CareTrace-Role`, `X-CareTrace-Subject`, and `X-CareTrace-Assigned` headers. It is not an identity provider. The workspace defaults to reviewer `maria` assigned to the cases in the local database until a role button is used.
+
+Routes commit before the connection closes, including a logged 403, so a denial audit survives the response. Source intake is idempotent on `event_key`. Replay is idempotent on the caller's key and returns 409 when the case revision moved. A review disposition that changes content requires the session subject to own the item. Rule approval stores the reviewer and the confirmation. It does not activate the rule. Activation is a later read-back from `ct-learnings`.
+
+The published rule payload is an allowlist: rule id, version, template, when (`status`, `stop_date`), action, and scope. Extra keys, identifiers, free text, report references, and patient values are rejected. The evaluator is a fixed check. It does not run generated code. A memory hit whose ledger row is not `active` is rejected, including after revocation.
+
+`demo --fresh` applies migrations and inserts a new synthetic run id. It does not delete existing rows. The demo model and the demo Meko client are the offline doubles, so opening the workspace does not spend portal quota. A trace that should appear in the Meko portal conversation list comes from `python -m app smoke --live` or a live agent run, both of which call `conversation_add_message`.
+
+The eval runner is offline unless a future command is added on purpose. Arm B is a newest-receipt read over the same ledger. It does not rewrite facts. The preflight estimate has to fit in 800 calls, which is the 1,000 free-tier cap minus a 20% rehearsal reserve. Held-out H1–H4 are written in their own section of the summary.

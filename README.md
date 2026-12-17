@@ -4,7 +4,7 @@ Synthetic data only. Not for clinical use.
 
 CareTrace is a ContextCon Theme 06 prototype. When a shared fact is overturned, it finds the drafts that depended on that fact, prepares revised versions, and leaves delivered work for a person to close.
 
-Build Pass 1 is the core: the Postgres ledger, the access broker, four typed agents, the D4 recall transaction, and the recovery worker. FastAPI review routes, the SVG graph, the D8 approval workflow, the four-arm eval runner, and `python -m app demo --fresh` are Build Pass 2.
+The ledger is local PostgreSQL. On the free-tier Meko account checked Dec 17, 2026, `meko_default_datapack` returned an empty YSQL connection string, an empty username, and an empty universe id, and no `amp_*` tools were exposed. Meko is used for memory, conversations, knowledge, artifacts, and traces. Facts, edges, and recall jobs stay in Postgres. Details are in `docs/meko-spike.md`.
 
 ## Setup
 
@@ -29,35 +29,58 @@ Put the URL in `.env`. Leave `MEKO_API_KEY` and `OPENAI_API_KEY` empty unless yo
 
 ```text
 DATABASE_URL=postgresql://caretrace:caretrace@127.0.0.1:5432/caretrace
+TEST_DATABASE_URL=postgresql://caretrace:caretrace@127.0.0.1:5432/caretrace_test
 ```
 
-Apply migrations by starting the doctor check, or let pytest apply them to the test database:
+The password above is the local development role only.
+
+## Commands
 
 ```bash
-export TEST_DATABASE_URL=postgresql://caretrace:caretrace@127.0.0.1:5432/caretrace_test
 python -m app doctor
+python -m app demo --fresh
 python -m pytest -q
+python -m app smoke --live
+python -m eval.run --suite final --offline
 ```
 
 `python -m app doctor` checks the database, the allowed datapacks, the demo time zone, and Meko reachability. It prints host, database, and user. It does not print keys or passwords.
 
-`python -m app smoke --live` runs the Meko spike in a disposable synthetic datapack: memory write and search, conversation create, add, and get, knowledge upload and search, an artifact SHA-256 round trip, and the trace reference returned with the conversation. It exits if no API key is configured. Record the redacted result in `docs/meko-spike.md`. Quota that the public API does not expose is read in the Meko portal under Settings > Usage. The Free plan reference limits are 1,000 context searches, 1,000 memory searches, 1,000 knowledge searches, 10,000 memory adds, and 1,000 conversation turns.
+`python -m app demo --fresh` migrates the database in `DATABASE_URL`, inserts one new synthetic run, and serves the reviewer workspace at `http://127.0.0.1:8000`. It does not delete existing rows. The demo model and the demo Meko client are offline, so this command does not spend portal quota. The trace reference in that workspace is `meko-session:{id}`. A thread shows in the Meko portal conversation list after `conversation_add_message`, which live agent runs and `smoke --live` perform. Memory-only writes stay on the Memories tab.
+
+`python -m pytest -q` is offline. Export `TEST_DATABASE_URL` first. Every test uses the database whose name contains `test`.
+
+`python -m app smoke --live` runs the Meko spike in a disposable synthetic datapack: memory write and search, conversation create, add, and get, knowledge upload and search, an artifact SHA-256 round trip, and the trace reference returned with the conversation. It exits if no API key is configured. Quota that the public API does not expose is read in the Meko portal under Settings > Usage.
+
+`python -m eval.run --suite final --offline` runs arms Isolated, Shared Meko, Recency, and CareTrace, plus a null replay and the stale-fact probes. It writes `eval/results/final.csv` and `eval/results/final-summary.md`. Held-out H1–H4 are a separate section. The preflight estimate must fit in 800 calls (1,000 cap, 20% rehearsal reserve). `--live` is refused so the free tier stays unused.
+
+## Live keys
+
+Put `MEKO_API_KEY` and `OPENAI_API_KEY` in `.env` on the machine that should call the providers. Then:
+
+```bash
+python -m app doctor
+python -m app smoke --live
+```
+
+`CARETRACE_LLM=openai` selects the live model adapter for an agent run. Pytest, the offline eval, and `demo --fresh` keep the deterministic double regardless of that value.
 
 ## Layout
 
 ```text
-app/api/        health check and reviewer response shapes
+app/api/        FastAPI contracts and the session
 app/context/    Meko HTTP client, offline double, access broker
-app/core/       migrations, bitemporal facts, recall, recovery
+app/core/       migrations, bitemporal facts, recall, recovery, D8 rules
 app/agents/     intake, reconciliation, call preparation, prior authorization
-app/ui/         notice template; the graph module is Pass 2
+app/ui/         Jinja workspace, SVG graph, review queue
+app/ops/        doctor, live smoke, demo seed
 db/migrations/  ledger tables, constraints, indexes
 fixtures/       synthetic events and separate answer keys
 tests/          offline pytest suite
-eval/           metric definitions; the arm runner is Pass 2
-docs/           decisions and the Meko spike template
+eval/           four-arm runner and metric definitions
+docs/           decisions and the Dec 17 Meko spike
 ```
 
 ## Synthetic data
 
-Every fixture, prompt, and example in this repository is fictional. Do not load real patient records or employer material. The notice `Synthetic data only. Not for clinical use.` is part of the product copy and of every generated artifact.
+Every fixture, prompt, and example in this repository is fictional. Do not load real patient records or employer material. The notice `Synthetic data only. Not for clinical use.` is on every workspace page and on every generated artifact.

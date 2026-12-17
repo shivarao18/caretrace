@@ -2,7 +2,13 @@
 
 Synthetic data only. Not for clinical use.
 
-Build Pass 1 freezes the metric definitions in `eval/metrics.py`. The four-arm runner (`python -m eval.run --suite final`), per-arm namespaces, and the results CSV are Build Pass 2.
+`eval/metrics.py` defines precision, coverage, and stale exposure. Empty denominators stay missing.
+
+```bash
+python -m eval.run --suite final --offline
+```
+
+The command writes `eval/results/final.csv` and `eval/results/final-summary.md`. Those files are generated and are not committed. Arm B reads the newest receipt and does not rewrite the ledger. The runner estimates calls before it starts and stops if the estimate exceeds 800, the free-tier cap of 1,000 minus a 20% rehearsal reserve. `--live` is refused.
 
 Arms from the implementation plan:
 
