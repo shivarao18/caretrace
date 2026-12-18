@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import time
 from typing import Any
 
 from app import SYNTHETIC_NOTICE
@@ -39,7 +40,7 @@ def run_spike(client, *, namespace: str) -> dict[str, Any]:
             run_id=namespace,
             metadata={"synthetic": True},
         )
-        client.conversation_add_message(
+        accepted = client.conversation_add_message(
             datapack_id=datapack_id,
             conversation_id=conversation["conversation_id"],
             agent_id=agent_id,
@@ -47,12 +48,23 @@ def run_spike(client, *, namespace: str) -> dict[str, Any]:
             output=SPIKE_TEXT,
             seed=f"{namespace}-turn",
         )
-        fetched = client.conversation_get(
-            datapack_id=datapack_id,
-            conversation_id=conversation["conversation_id"],
-            agent_id=agent_id,
-            include_messages=True,
-        )
+        # An accepted message may not be indexed on the first read.
+        delays = (0, 1, 2, 4) if accepted.get("status") == "accepted" else (0,)
+        for delay in delays:
+            if delay:
+                time.sleep(delay)
+            fetched = client.conversation_get(
+                datapack_id=datapack_id,
+                conversation_id=conversation["conversation_id"],
+                agent_id=agent_id,
+                include_messages=True,
+            )
+            matched = any(
+                msg.get("message_id") == accepted.get("message_id") and msg.get("output") == SPIKE_TEXT
+                for msg in fetched.get("messages") or []
+            )
+            if matched:
+                break
         uploaded = client.knowledge_upload(
             datapack_id=datapack_id,
             filename="synthetic-note.txt",
@@ -83,7 +95,7 @@ def run_spike(client, *, namespace: str) -> dict[str, Any]:
         report = {
             "ok": bool(
                 memory_hit
-                and fetched.get("messages")
+                and matched
                 and uploaded.get("document_id") in document_ids
                 and raw == SPIKE_ARTIFACT
                 and remote_hash == local_hash
@@ -95,7 +107,7 @@ def run_spike(client, *, namespace: str) -> dict[str, Any]:
             "datapack_id": datapack_id,
             "memory": {"found": memory_hit, "memory_id": memory["memory_id"]},
             "conversation": {
-                "fetched": bool(fetched.get("messages")),
+                "fetched": matched,
                 "conversation_id": conversation["conversation_id"],
                 "message_count": len(fetched.get("messages") or []),
             },

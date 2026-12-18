@@ -145,7 +145,7 @@ class MekoHttpClient:
         # Standalone D8 and access checks also need a trace parent. Keep it
         # isolated by actor and logical pack, before resolving physical IDs.
         if name in {"artifact_put", "artifact_get", "memory_add", "memory_search",
-                    "knowledgebase_search"} and not arguments.get("conversation_id"):
+                    "knowledgebase_search", "datapack_list", "datapack_search"} and not arguments.get("conversation_id"):
             pack, agent = arguments.get("datapack_id"), arguments.get("agent_id")
             key = (pack, agent)
             if key not in self._standalone:
@@ -187,12 +187,27 @@ class MekoHttpClient:
             if not isinstance(cid, str) or not cid:
                 raise MekoClientError("Missing conversation ID")
             data["conversation_id"] = cid
-        if name == "memory_add" and "memory_id" not in data and data.get("id"):
-            data["memory_id"] = data["id"]
+        if name == "memory_add":
+            # A rule must reference a single durable write, never an arbitrary
+            # first match from a split extraction or a deletion event.
+            row = data
+            if "results" in data:
+                rows = data["results"]
+                if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+                    raise MekoClientError("Expected one memory write")
+                row = rows[0]
+            ref = row.get("memory_id") or row.get("id")
+            if row.get("event", "ADD") not in ("ADD", "UPDATE") or not isinstance(ref, str) or not ref.strip():
+                raise MekoClientError("Unconfirmed memory write")
+            data["memory_id"] = ref
         if name == "memory_search":
             for hit in data.get("results") or []:
+                if not isinstance(hit, dict):
+                    raise MekoClientError("Invalid memory search result")
                 if "memory_id" not in hit and hit.get("id"):
                     hit["memory_id"] = hit["id"]
+                if "text" not in hit and isinstance(hit.get("memory"), str):
+                    hit["text"] = hit["memory"]
         return data
 
     def _ensure_session(self) -> None:
