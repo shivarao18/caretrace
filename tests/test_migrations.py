@@ -8,12 +8,11 @@ import psycopg
 import pytest
 
 from app.core.cases import create_case
-from app.core.db import assert_test_database, connect
+from app.core.db import connect
 from app.core.facts import ingest_source, parse_ts
 from app.core.graph import record_edge
 from app.core.migrate import apply_migrations
 
-MIG_URL = "postgresql://caretrace:caretrace@127.0.0.1:5432/caretrace_migtest"
 TABLES = {
     "cases",
     "sources",
@@ -31,11 +30,11 @@ TABLES = {
 }
 
 
-def test_migrations_are_idempotent_on_a_fresh_database():
-    assert_test_database(MIG_URL)
-    conn = connect(MIG_URL)
-    conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    conn.execute("CREATE SCHEMA public")
+def test_migrations_are_idempotent_on_a_fresh_database(db_url):
+    conn = connect(db_url)
+    schema = "ct_migration_" + uuid.uuid4().hex
+    conn.execute(f"CREATE SCHEMA {schema}")
+    conn.execute(f"SET search_path TO {schema}")
     conn.commit()
     first = apply_migrations(conn)
     second = apply_migrations(conn)
@@ -44,14 +43,16 @@ def test_migrations_are_idempotent_on_a_fresh_database():
         for row in conn.execute(
             """
             SELECT table_name FROM information_schema.tables
-            WHERE table_schema = 'public'
+            WHERE table_schema = current_schema()
             """
         )
     }
     indexes = {
         row["indexname"]
-        for row in conn.execute("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")
+        for row in conn.execute("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()")
     }
+    conn.execute(f"DROP SCHEMA {schema} CASCADE")
+    conn.commit()
     conn.close()
     assert first == ["0001_ledger.sql"]
     assert second == []

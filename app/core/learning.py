@@ -140,7 +140,7 @@ def publish_rule(conn, meko, *, rule_id, reviewer: str = "maria") -> dict[str, A
         text=canonical_json(payload).decode("utf-8"),
         metadata={"synthetic": True, "rule_id": RULE_KEY},
     )
-    if not _read_back(meko, payload, agent_id=f"intake-clean:{reviewer}"):
+    if not _read_back(meko, payload, stored["memory_id"], agent_id=f"intake-clean:{reviewer}"):
         write_audit(
             conn,
             actor=f"reviewer:{reviewer}",
@@ -154,14 +154,17 @@ def publish_rule(conn, meko, *, rule_id, reviewer: str = "maria") -> dict[str, A
         conn.commit()
         return public
     with conn.transaction():
-        conn.execute(
+        activated = conn.execute(
             """
             UPDATE rules
             SET status = 'active', meko_ref = %s
-            WHERE id = %s
+            WHERE id = %s AND status = 'approved'
+            RETURNING id
             """,
             (stored["memory_id"], rule_id),
-        )
+        ).fetchone()
+        if not activated:
+            raise ConfirmationRequired()
         write_audit(
             conn,
             actor=f"reviewer:{reviewer}",
@@ -226,6 +229,8 @@ def evaluate_record(conn, meko, *, record: dict[str, Any], case_id, agent_id: st
             "agent": agent_id,
             "independent_detection": _gap(record),
         })
+    if active and not _verified(raw, serialize_rule(rule), rule["meko_ref"]):
+        hit = None
     if not active or hit is None:
         return _done({
             "r1_executed": False,
@@ -451,11 +456,15 @@ def _matching_hit(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     return None
 
 
-def _read_back(meko, payload: dict[str, Any], *, agent_id: str) -> bool:
+def _read_back(meko, payload: dict[str, Any], memory_id: str, *, agent_id: str) -> bool:
     found = meko.memory_search(datapack_id="ct-learnings", query=RULE_KEY, agent_id=agent_id)
+    return _verified(found, payload, memory_id)
+
+
+def _verified(found, payload, memory_id) -> bool:
     expected = canonical_json(payload).decode("utf-8")
     for item in (found or {}).get("results") or []:
-        if item.get("text") == expected:
+        if str(item.get("memory_id")) == str(memory_id) and item.get("text") == expected:
             return True
     return False
 

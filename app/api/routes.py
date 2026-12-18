@@ -73,6 +73,8 @@ def post_source(case_id: str, body: SourceIn, request: Request):
     with _conn(request) as conn:
         _require_case(conn, actor, case_id)
         try:
+            if actor.normalized_role() == "prior_authorization":
+                raise BrokerDenied("role_forbidden")
             payload = accept_source(
                 conn,
                 case_id=parse_uuid(case_id),
@@ -111,6 +113,8 @@ def get_decision(decision_id: str, request: Request):
 @router.post("/recalls/{recall_id}/replay")
 def post_replay(recall_id: str, body: ReplayIn, request: Request):
     actor = _actor(request)
+    if actor.normalized_role() != "reviewer":
+        raise BrokerDenied("role_forbidden")
     if not body.idempotency_key.strip():
         return JSONResponse(status_code=422, content={"error": "idempotency_key"})
     with _conn(request) as conn:

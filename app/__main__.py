@@ -11,6 +11,8 @@ from pathlib import Path
 
 import uvicorn
 
+from app.agents.llm import build_llm, OfflineLLM
+from app.context.memory import build_meko, InMemoryMeko
 from app.api.app import create_app
 from app.config import get_settings
 from app.context.http import MekoHttpClient
@@ -28,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("doctor", help="Validate environment, database, packs, and Meko status")
     demo = sub.add_parser("demo", help="Seed a new synthetic run and start the reviewer workspace")
     demo.add_argument("--fresh", action="store_true", help="Migrate and seed a new run id without clearing existing rows")
+    demo.add_argument("--live", action="store_true", help="Use configured Meko packs and model for synthetic data")
     smoke = sub.add_parser("smoke", help="Run the synthetic Meko integration spike")
     smoke.add_argument("--live", action="store_true", help="Call Meko with the server-side API key")
     args = parser.parse_args(argv)
@@ -43,14 +46,26 @@ def main(argv: list[str] | None = None) -> int:
         if not settings.database_url:
             sys.stdout.write("DATABASE_URL is empty\n")
             return 1
-        conn = connect(settings.database_url)
         try:
-            seeded = prepare_fresh(conn, fixtures_root=ROOT / "fixtures")
+            llm = build_llm(settings) if args.live else OfflineLLM()
+            meko = build_meko(settings) if args.live else InMemoryMeko()
+        except RuntimeError as exc:
+            print(str(exc))
+            return 2
+        try:
+            with connect(settings.database_url) as conn:
+                seeded = prepare_fresh(conn, fixtures_root=ROOT / "fixtures", llm=llm, meko=meko)
+            app = create_app(meko)
+            app.state.demo_case_id = seeded["case_id"]
+            app.state.mode = ("Live Meko" if args.live else "Simulated Meko") + (
+                " / deterministic drafts" if isinstance(llm, OfflineLLM) else " / OpenAI drafts")
+            seeded["mode"] = app.state.mode
+            sys.stdout.write(json.dumps(seeded, indent=2, sort_keys=True) + "\n")
+            sys.stdout.write("CareTrace demo at http://127.0.0.1:8000\n")
+            uvicorn.run(app, host="127.0.0.1", port=8000)
         finally:
-            conn.close()
-        sys.stdout.write(json.dumps(seeded, indent=2, sort_keys=True) + "\n")
-        sys.stdout.write("CareTrace demo at http://127.0.0.1:8000\n")
-        uvicorn.run(create_app(), host="127.0.0.1", port=8000)
+            if args.live:
+                meko.close()
         return 0
     if args.command == "smoke":
         if not args.live:

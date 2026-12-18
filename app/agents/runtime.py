@@ -12,6 +12,7 @@ from app.context.broker import AccessBroker
 from app.context.packs import Actor, packs_for
 from app.core.audit import write_audit
 from app.core.cases import get_case
+from app.core.hashutil import canonical_json
 from app.core.errors import CitationError
 from app.core.publish import publish_draft
 from app import SYNTHETIC_NOTICE
@@ -85,7 +86,7 @@ def run_agent_step(
         action_state=action_state,
         content=content,
         manifest=manifest,
-        model=request.model,
+        model=response.model,
         prompt_hash=request.prompt_hash,
         created_at=at,
         fact_ids=fact_ids,
@@ -93,6 +94,15 @@ def run_agent_step(
         conversation_id=None,
         trace_ref=None,
     )
+    stored = broker.meko.artifact_put_bytes(
+        datapack_id=packs_for(actor.role)[0],
+        filename=f"{run_id}-{logical_id}.json",
+        content=canonical_json(content),
+        content_type="application/json",
+        agent_id=actor.subject,
+    )
+    if stored.get("content_hash") != published["content_hash"]:
+        raise RuntimeError("Meko artifact hash mismatch")
     _record_turn(
         conn,
         broker=broker,
@@ -125,7 +135,7 @@ def _record_turn(conn, *, broker, actor, run_id, logical_id, prose: str, decisio
                 outcome="degraded",
                 refs={"run_id": str(run_id), "logical_id": logical_id, "reason": "meko_turn"},
             )
-        return
+        raise
     with conn.transaction():
         conn.execute(
             """

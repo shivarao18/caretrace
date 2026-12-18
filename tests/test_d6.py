@@ -143,6 +143,12 @@ def test_payer_note_artifact_and_cache_stay_clinical_free(conn, fixtures_dir):
 
     _insert_rule(conn, "R1", "approved")
     _insert_rule(conn, "R2", "proposed")
+    assert not broker.build_manifest(
+        intake, case_id=case["id"], run_id=uuid.uuid4(), fact_keys=[], artifact_logical_ids=[]
+    )["learnings"]
+    from app.core.learning import publish_rule
+    rid = conn.execute("SELECT id FROM rules WHERE rule_key = 'R1'").fetchone()["id"]
+    assert publish_rule(conn, meko, rule_id=rid)["active"]
     manifest = broker.build_manifest(
         intake,
         case_id=case["id"],

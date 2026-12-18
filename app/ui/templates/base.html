@@ -7,16 +7,18 @@
   <link rel="stylesheet" href="/static/workspace.css">
 </head>
 <body>
-  <p class="notice" role="note">{{ notice }}</p>
+  <p class="notice" role="note">{{ notice }} · {{ mode }} · Demo roles only</p>
   <header class="top">
     <a class="mark" href="/">CareTrace</a>
     <nav aria-label="Workspace">
       {% if case_id %}
+      {% if role == "reviewer" %}
       <a href="/cases/{{ case_id }}/timeline">Case timeline</a>
       <a href="/cases/{{ case_id }}/dependencies">Dependency view</a>
+      {% endif %}
       <a href="/cases/{{ case_id }}/access">Access check</a>
       {% endif %}
-      <a href="/queue">Review queue</a>
+      {% if role == "reviewer" %}<a href="/queue">Review queue</a>{% endif %}
     </nav>
     <form class="roles" method="post" action="/session">
       <input type="hidden" name="next" value="{{ request_path }}">

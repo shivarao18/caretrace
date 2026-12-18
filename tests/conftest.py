@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import uuid
+from urllib.parse import quote
 from pathlib import Path
 
 import pytest
@@ -32,17 +34,24 @@ RESTART IDENTITY CASCADE
 
 
 @pytest.fixture(scope="session")
-def db_url() -> str:
+def db_url():
     url = os.environ.get("TEST_DATABASE_URL", DEFAULT_URL)
     assert_test_database(url)
-    conn = connect(url)
-    conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    conn.execute("CREATE SCHEMA public")
-    conn.commit()
-    apply_migrations(conn)
-    apply_migrations(conn)
-    conn.close()
-    return url
+    schema = "ct_test_" + uuid.uuid4().hex
+    sep = "&" if "?" in url else "?"
+    scoped = url + sep + "options=" + quote("-c search_path=" + schema)
+    with connect(url) as admin:
+        admin.execute(f"CREATE SCHEMA {schema}")
+        admin.commit()
+        try:
+            with connect(scoped) as db:
+                if db.execute("SELECT current_schema() AS s").fetchone()["s"] != schema:
+                    raise RuntimeError("Could not isolate test schema")
+                apply_migrations(db)
+                apply_migrations(db)
+            yield scoped
+        finally:
+            admin.execute(f"DROP SCHEMA {schema} CASCADE")
 
 
 @pytest.fixture

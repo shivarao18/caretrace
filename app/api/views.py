@@ -146,9 +146,9 @@ def recall_view(conn, recall_id, actor: Actor) -> dict[str, Any]:
     return {
         "recall_id": str(recall["id"]),
         "state": recall["state"],
-        "case_ref": case["case_ref"],
+        "case_ref": case["public_alias"] if role == "prior_authorization" else case["case_ref"],
         "public_alias": case["public_alias"],
-        "reason": "identity_mismatch",
+        "reason": None if role == "prior_authorization" else "identity_mismatch",
         "nodes": nodes,
         "edges": visible_edges,
         "counts": {"nodes": len(nodes), "edges": len(visible_edges)},
@@ -224,7 +224,7 @@ def _fact_visible(fact, role: str) -> bool:
 
 def _artifact_visible(artifact, role: str) -> bool:
     if role == "prior_authorization":
-        return artifact["action_state"] == "unaffected"
+        return artifact["agent"] == "prior_authorization" and artifact["action_state"] == "unaffected"
     return True
 
 

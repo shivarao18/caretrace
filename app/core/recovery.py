@@ -194,7 +194,11 @@ def rebuild_manifest(conn: psycopg.Connection, decision: dict[str, Any], case_id
         if ref and ref not in source_refs:
             source_refs.append(ref)
     learnings = [
-        item for item in (original.get("learnings") or []) if item.get("status") == "approved"
+        item for item in (original.get("learnings") or [])
+        if item.get("status") == "active" and conn.execute(
+            "SELECT 1 FROM rules WHERE rule_key=%s AND version=%s AND status='active' AND meko_ref IS NOT NULL",
+            (item["rule_key"], item["version"]),
+        ).fetchone()
     ]
     return {
         "facts": facts,
@@ -283,7 +287,7 @@ def _store_revision(
         action_state="draft",
         content=content,
         manifest=manifest,
-        model=decision["model"],
+        model=response.model,
         prompt_hash=decision["prompt_hash"],
         created_at=_now(conn),
         fact_ids=fact_ids,

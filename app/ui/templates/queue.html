@@ -37,6 +37,14 @@
 </table>
 <section>
   <h2>Process rules</h2>
+  {% if rule_message %}<p role="status">{{ rule_message }}</p>{% endif %}
+  {% for result in outcomes %}
+    <p><strong>Record {{ result.record }}</strong> · {{ result.agent }} ·
+    {% if result.r1_executed %}
+      R1 verified · {{ "Verify missing stop date" if result.tasks else "Complete, no hold" }}
+      · Memory {{ result.meko_ref }}
+    {% else %}Rule unavailable · Manual review required{% endif %}</p>
+  {% endfor %}
   <table>
     <caption>Rules stay proposed until a reviewer confirms the version.</caption>
     <thead><tr><th>Rule</th><th>Version</th><th>Template</th><th>Action</th><th>Status</th><th></th></tr></thead>
@@ -55,7 +63,12 @@
             <label><input type="checkbox" name="confirmation" value="true" required> I confirm version {{ rule.version }}</label>
             <button type="submit">Approve</button>
           </form>
-          {% elif rule.status == "active" %}
+          {% elif rule.status in ("approved", "active") %}
+          <form method="post" action="/rules/{{ rule.id }}/demonstrate">
+            <button type="submit">{{ "Publish and check D + E" if not rule.active else "Check D + E again" }}</button>
+          </form>
+          {% endif %}
+          {% if rule.status == "active" %}
           <form method="post" action="/rules/{{ rule.id }}/revoke">
             <button type="submit">Revoke</button>
           </form>

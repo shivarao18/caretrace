@@ -46,7 +46,7 @@ def test_doctor_redacts_secrets_and_accepts_postgres(db_url, monkeypatch):
     assert "sk-SUPERSECRET" not in text
     assert "caretrace:caretrace" not in text
     assert "postgresql://" not in text
-    assert "db=caretrace_test" in text
+    assert f"db={db_url.split('?')[0].rsplit('/', 1)[1]}" in text
 
 
 def test_doctor_rejects_unknown_packs_and_timezones(db_url):

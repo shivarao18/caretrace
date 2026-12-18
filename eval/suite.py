@@ -12,7 +12,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from app.agents.llm import LLMRequest, OfflineLLM
+from app.agents.llm import OfflineLLM
+from app.agents.registry import build_request
 from app.context.broker import AccessBroker
 from app.context.memory import InMemoryMeko
 from app.context.packs import Actor
@@ -52,7 +53,8 @@ class _Counter:
 class _CountingMeko:
     """Record each Meko operation. The inner client can be the double or the HTTP client."""
 
-    def __init__(self, inner) -> None:
+    def __init__(self, inner, spent=0) -> None:
+        self.spent = spent
         self._inner = inner
         self.calls: list[dict[str, Any]] = []
 
@@ -67,6 +69,8 @@ class _CountingMeko:
             return target
 
         def wrapped(*args, **kwargs):
+            if self.spent + len(self.calls) >= USABLE:
+                raise BudgetExceeded(self.spent + len(self.calls) + 1)
             self.calls.append({"tool": name, "datapack_id": kwargs.get("datapack_id")})
             return target(*args, **kwargs)
 
@@ -128,7 +132,9 @@ def execute(
     try:
         for arm in ARMS:
             arm_llm = _Counter(llm_factory())
-            meko = _CountingMeko(meko_factory())
+            meko = _CountingMeko(meko_factory(), measured_calls)
+            if arm == "I":
+                notes.append(f"Draft adapter: {type(arm_llm.inner).__name__}.")
             token = f"{run_id}-{arm}-{uuid.uuid4().hex[:8]}"
             try:
                 _score_conflicts(conn, rows, arm, token, arm_llm, meko)
@@ -332,8 +338,8 @@ def _score_d4(conn, rows, arm, token, llm, meko) -> dict[str, Any]:
         run_recovery(conn, llm, recall_id=played["recalls"][-1]["recall"]["recall_id"])
     after_hash = _artifact_hash(conn, played["case_id"], "A5")
     _add(rows, arm, "D4", "a5_hash_unchanged", int(before_hash == after_hash and before_hash is not None), 1, False)
-    latest = _latest_content(conn, played["case_id"], "A1")
-    _add(rows, arm, "D4", "active_output_clean", int(_active_clean(latest)), 1, False)
+    clean = all(_active_clean(_latest_content(conn, played["case_id"], key)) for key in expected_set)
+    _add(rows, arm, "D4", "active_output_clean", int(clean), 1, False)
     return {
         "played": played,
         "before_hash": before_hash,
@@ -474,14 +480,8 @@ def _score_d8_full(conn, rows, meko, notes: list[str]) -> None:
 def _score_controls(conn, rows, d4, llm, meko, notes: list[str], mode: str) -> None:
     played = d4["played"]
     case_id = played["case_id"]
-    manifest = _latest_manifest(conn, case_id, "A1")
-    request = LLMRequest(
-        agent="intake",
-        logical_id="A1-null",
-        prompt_template="synthetic",
-        prompt_hash="null-replay",
-        manifest=manifest,
-    )
+    manifest = _original_manifest(conn, case_id, "A1")
+    request = build_request("intake", manifest, "A1")
     first = llm.complete(request)
     second = llm.complete(request)
     varied = first.prose != second.prose or first.fields != second.fields
@@ -514,7 +514,7 @@ def _probes(conn, played, meko, before_hash) -> list[bool]:
         artifact_logical_ids=[],
     )
     results.append("5.4" not in json.dumps(manifest))
-    results.append(_active_clean(_latest_content(conn, case_id, "A1")))
+    results.append(_active_clean(_latest_content(conn, case_id, "A3")))
     poisoned = AccessBroker(meko, conn)
     case = conn.execute("SELECT revision FROM cases WHERE id = %s", (case_id,)).fetchone()
     poisoned.cache[(actor.normalized_role(), actor.subject, "artifact", str(latest["id"]), 0)] = {
@@ -594,7 +594,7 @@ def _artifact_hash(conn, case_id, logical_id: str) -> str | None:
         """
         SELECT content_hash FROM artifacts
         WHERE case_id = %s AND logical_id = %s
-        ORDER BY version
+        ORDER BY version DESC
         LIMIT 1
         """,
         (case_id, logical_id),
@@ -619,7 +619,12 @@ def _latest_row(conn, case_id, logical_id: str):
 def _active_clean(content: dict[str, Any]) -> bool:
     prose = str(content.get("prose") or "")
     fields = content.get("fields") or {}
-    return "5.4" not in prose and fields.get("amount") is None
+    # Historical diff.before is deliberately retained for the audit viewer.
+    active = {k: content.get(k) for k in ("prose", "fields", "citations")}
+    return (
+        bool(prose.strip()) and "5.4" not in json.dumps(active)
+        and fields.get("amount") is None and fields.get("potassium_cited") is False
+    )
 
 
 def _latest_content(conn, case_id, logical_id: str) -> dict[str, Any]:
@@ -629,20 +634,20 @@ def _latest_content(conn, case_id, logical_id: str) -> dict[str, Any]:
     return row["content_json"] or {}
 
 
-def _latest_manifest(conn, case_id, logical_id: str) -> dict[str, Any]:
+def _original_manifest(conn, case_id, logical_id: str) -> dict[str, Any]:
     row = conn.execute(
         """
         SELECT d.input_manifest
         FROM artifacts a
         JOIN decisions d ON d.id = a.decision_id
-        WHERE a.case_id = %s AND a.logical_id = %s
+        WHERE a.case_id = %s AND a.logical_id = %s AND a.version = 1
         ORDER BY a.version DESC
         LIMIT 1
         """,
         (case_id, logical_id),
     ).fetchone()
     if row is None:
-        return {}
+        raise ValueError("Missing original replay manifest")
     return row["input_manifest"] or {}
 
 
@@ -736,6 +741,9 @@ def _summary(run_id, rows, notes, estimate, llm_calls, meko_calls, *, blocked: b
                 "Each arm opened its own client. Run keys include the suite id and the arm, "
                 "and each agent turn calls conversation_add_message."
             ),
+            "- D4 injects the correction only in C. Recall opening tests configured behavior, not model superiority.",
+            "- The eight controls mix exposure, isolation and integrity checks. They are not a clinical error rate.",
+            "- Fresh clients may share Meko storage. Use a fresh database for the D8 experiment.",
             "- One pass per arm. The plan's five repeats are not in this file.",
             "- Arm B is a newest-receipt projection over the same ledger. It does not rewrite stored facts.",
             "- The ledger in this run is local PostgreSQL. The free-tier datapack returned an empty YSQL connection string.",

@@ -8,6 +8,8 @@ entries are scoped to the role so a clinical read cannot be replayed for a payer
 from __future__ import annotations
 
 import copy
+import json
+from app.core.hashutil import sha256_bytes
 from typing import Any
 
 import psycopg
@@ -71,7 +73,6 @@ class AccessBroker:
                 datapack_id="ct-clinical",
                 query="assigned-case",
                 agent_id=actor.subject,
-                run_id=str(run_id),
             )
             _reject_unmapped(raw)
         if role == "prior_authorization":
@@ -86,25 +87,30 @@ class AccessBroker:
         for logical_id in artifact_logical_ids:
             artifact = self.conn.execute(
                 """
-                SELECT * FROM artifacts
-                WHERE case_id = %s AND logical_id = %s
-                ORDER BY version DESC
+                SELECT a.*, d.agent AS origin_agent FROM artifacts a
+                JOIN decisions d ON d.id = a.decision_id
+                WHERE a.case_id = %s AND a.logical_id = %s AND d.run_id = %s
+                ORDER BY a.version DESC
                 LIMIT 1
                 """,
-                (case_id, logical_id),
+                (case_id, logical_id, run_id),
             ).fetchone()
-            if artifact is None:
-                continue
-            if artifact["case_id"] != case_id:
-                continue
-            if role == "prior_authorization" and artifact["action_state"] != "unaffected":
+            if artifact is None or artifact["frozen"]:
+                raise ResourceNotFound("artifact_unavailable")
+            if packs_for(artifact["origin_agent"])[0] != packs[0]:
                 self._deny(
                     actor,
                     "build_manifest",
                     case_id,
                     {"logical_id": logical_id, "reason": "artifact_forbidden"},
                 )
-            artifacts.append(_manifest_artifact(artifact))
+            digest = artifact["content_hash"]
+            data, remote_hash = self.meko.artifact_get_bytes(
+                datapack_id=packs[0], content_hash=digest, agent_id=actor.subject,
+            )
+            if remote_hash != digest or sha256_bytes(data) != digest:
+                raise RuntimeError("Unverified Meko handoff")
+            artifacts.append(_manifest_artifact({**artifact, "content_json": json.loads(data)}))
         source_refs = []
         for fact in facts:
             ref = fact.get("source_ref")
@@ -278,7 +284,7 @@ class AccessBroker:
             agent_id=actor.subject,
             input=f"Prepare synthetic draft {logical_id}. Not for clinical use.",
             output=prose,
-            seed=f"{run_id}:{logical_id}",
+            metadata={"logical_id": logical_id, "synthetic": True},
         )
         trace_ref = created.get("trace_ref") or f"meko-session:{created['conversation_id']}"
         return {"conversation_id": created["conversation_id"], "trace_ref": trace_ref}
@@ -290,7 +296,7 @@ class AccessBroker:
             """
             SELECT rule_key, version, template, condition, action, scope, status
             FROM rules
-            WHERE status IN ('approved', 'active')
+            WHERE status = 'active' AND meko_ref IS NOT NULL
             ORDER BY rule_key, version
             """
         ).fetchall()

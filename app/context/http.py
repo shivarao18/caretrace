@@ -24,6 +24,7 @@ class MekoHttpClient:
         rest_url: str,
         api_key: str,
         http: httpx.Client | None = None,
+        pack_ids: dict[str, str] | None = None,
     ) -> None:
         if not api_key:
             raise MekoClientError("Meko API key is not configured")
@@ -33,6 +34,7 @@ class MekoHttpClient:
         self._http = http or httpx.Client(timeout=30.0)
         self._session_id: str | None = None
         self._rpc_id = 1
+        self._pack_ids = pack_ids
 
     def close(self) -> None:
         self._http.close()
@@ -136,6 +138,11 @@ class MekoHttpClient:
         return base64.b64decode(encoded), payload.get("content_hash") or content_hash
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if self._pack_ids is not None:
+            pack = arguments.get("datapack_id")
+            if pack not in self._pack_ids:
+                raise MekoClientError("Unmapped datapack")
+            arguments = {**arguments, "datapack_id": self._pack_ids[pack]}
         self._ensure_session()
         self._rpc_id += 1
         message = {
@@ -207,6 +214,8 @@ def _parse_mcp_body(content_type: str, text: str) -> dict[str, Any]:
 
 
 def _tool_payload(result: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(result.get("structuredContent"), dict):
+        return result["structuredContent"]
     if "content" not in result and ("datapack_id" in result or "content_hash" in result or "results" in result):
         return result
     texts = []

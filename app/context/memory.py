@@ -268,4 +268,5 @@ def build_meko(settings: Settings | None = None):
         mcp_url=settings.meko_mcp_url,
         rest_url=settings.meko_rest_url,
         api_key=settings.meko_api_key,
+        pack_ids=settings.pack_ids(),
     )

@@ -53,7 +53,7 @@ def run_doctor(settings: Settings | None = None, probe=None) -> tuple[int, str]:
         try:
             conn = connect(settings.database_url)
             conn.execute("SELECT 1")
-            reg = conn.execute("SELECT to_regclass('public.schema_migrations') AS name").fetchone()
+            reg = conn.execute("SELECT to_regclass('schema_migrations') AS name").fetchone()
             if reg["name"]:
                 applied = [
                     row["version"]

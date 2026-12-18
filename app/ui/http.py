@@ -10,7 +10,10 @@ from app.api.session import actor_from_request, parse_uuid
 from app.config import get_settings
 from app.context.broker import AccessBroker
 from app.context.packs import Actor
-from app.core.errors import BrokerDenied, ResourceNotFound
+from app.core.errors import BrokerDenied, ResourceNotFound, ConfirmationRequired
+from app.core.learning import publish_rule, evaluate_record, load_records
+from app.core.cases import create_case, new_id
+from app.context.http import MekoClientError
 from app.ui import render_page
 from app.ui.pages import dependency_context, queue_context, timeline_context
 
@@ -28,6 +31,7 @@ def _page(request: Request, name: str, case_id: str | None, **context) -> HTMLRe
     html = render_page(
         name,
         notice=SYNTHETIC_NOTICE,
+        mode=getattr(request.app.state, "mode", "Local demo"),
         title=title,
         role=role,
         role_label=_label(actor),
@@ -49,6 +53,10 @@ def _page(request: Request, name: str, case_id: str | None, **context) -> HTMLRe
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
+    demo_id = getattr(request.app.state, "demo_case_id", None)
+    if demo_id:
+        view = "access" if actor_from_request(request).normalized_role() == "prior_authorization" else "timeline"
+        return RedirectResponse(f"/cases/{demo_id}/{view}", status_code=303)
     with _conn(request) as conn:
         row = conn.execute(
             """
@@ -73,10 +81,16 @@ async def set_session(request: Request):
         role = "reviewer"
     subject = "maria" if role == "reviewer" else "payer-1"
     nxt = str(form.get("next") or "/")
-    if not nxt.startswith("/"):
+    if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
         nxt = "/"
     with _conn(request) as conn:
         ids = [str(row["id"]) for row in conn.execute("SELECT id FROM cases").fetchall()]
+    if getattr(request.app.state, "demo_case_id", None):
+        ids = [str(request.app.state.demo_case_id)]
+    if role == "prior_authorization":
+        current_id = nxt.split("/")[2] if nxt.startswith("/cases/") else None
+        target = current_id if current_id in ids else next(iter(ids), None)
+        nxt = f"/cases/{target}/access" if target else "/"
     response = RedirectResponse(nxt, status_code=303)
     response.set_cookie("caretrace_role", role, httponly=True, samesite="lax")
     response.set_cookie("caretrace_subject", subject, httponly=True, samesite="lax")
@@ -88,6 +102,7 @@ async def set_session(request: Request):
 def timeline(case_id: str, request: Request):
     with _conn(request) as conn:
         actor = _ui_actor(request, conn)
+        _reviewer_only(actor, case_id)
         ctx = timeline_context(conn, parse_uuid(case_id), actor, get_settings().demo_timezone)
     return _page(request, "timeline.html", case_id, actor=actor, title="Case timeline", **ctx)
 
@@ -96,6 +111,7 @@ def timeline(case_id: str, request: Request):
 def dependencies(case_id: str, request: Request, select: str | None = None):
     with _conn(request) as conn:
         actor = _ui_actor(request, conn)
+        _reviewer_only(actor, case_id)
         ctx = dependency_context(conn, parse_uuid(case_id), actor, get_settings().demo_timezone, select)
     return _page(request, "dependencies.html", case_id, actor=actor, title="Dependency view", **ctx)
 
@@ -104,6 +120,8 @@ def dependencies(case_id: str, request: Request, select: str | None = None):
 def access(case_id: str, request: Request, note: str | None = None, eligibility: str | None = None):
     with _conn(request) as conn:
         actor = _ui_actor(request, conn)
+        if case_id not in actor.assigned_case_ids:
+            raise BrokerDenied("not_assigned")
         case = conn.execute("SELECT * FROM cases WHERE id = %s", (parse_uuid(case_id),)).fetchone()
         broker = AccessBroker(request.app.state.meko, conn)
         note_denied = False
@@ -145,12 +163,54 @@ def access(case_id: str, request: Request, note: str | None = None, eligibility:
 def queue(request: Request):
     with _conn(request) as conn:
         actor = _ui_actor(request, conn)
+        _reviewer_only(actor)
         ctx = queue_context(conn, actor)
-        case_id = next(iter(actor.assigned_case_ids), None)
+        case_id = next((item["case_id"] for item in ctx["items"]), None)
     return _page(request, "queue.html", case_id, actor=actor, title="Review queue", **ctx)
 
 
+@router.post("/rules/{rule_id}/demonstrate")
+def demonstrate(request: Request, rule_id: str):
+    """Publish only an approved rule, then exercise two independent intake reads."""
+    outcomes = []
+    with _conn(request) as conn:
+        actor = _ui_actor(request, conn)
+        if actor.normalized_role() != "reviewer":
+            raise BrokerDenied("role_forbidden")
+        meko = request.app.state.meko
+        message = "Memory unavailable. No verified result."
+        try:
+            rule = publish_rule(conn, meko, rule_id=parse_uuid(rule_id), reviewer=actor.subject)
+            if rule["active"]:
+                for record in load_records():
+                    key = record["record"]
+                    if key not in ("D", "E"):
+                        continue
+                    token = new_id().hex
+                    case = create_case(conn, case_ref=f"D8-{key}-{token[:8]}",
+                                       patient_id=f"P-D8-{key}", public_alias=f"alias-{token[:8]}")
+                    outcome = evaluate_record(conn, meko, record=record, case_id=case["id"],
+                                              agent_id=f"intake-{token[:12]}")
+                    outcomes.append({"record": key, **outcome})
+                message = "Rule retrieval checked separately for each record."
+        except (ConfirmationRequired, KeyError):
+            return HTMLResponse("Approved rule required.", status_code=409)
+        except MekoClientError:
+            message = "Meko request failed. Check the configured packs before retrying."
+        _reviewer_only(actor)
+        ctx = queue_context(conn, actor)
+    return _page(request, "queue.html", None, actor=actor, title="Review queue",
+                 outcomes=outcomes, rule_message=message, **ctx)
+
+
+def _reviewer_only(actor, case_id=None):
+    if actor.normalized_role() != "reviewer" or (case_id and case_id not in actor.assigned_case_ids):
+        raise BrokerDenied("reviewer_only")
+
+
 def _ui_actor(request: Request, conn) -> Actor:
+    if getattr(request.app.state, "demo_case_id", None):
+        return actor_from_request(request)
     ids = [str(row["id"]) for row in conn.execute("SELECT id FROM cases").fetchall()]
     explicit = request.headers.get("x-caretrace-role") or request.cookies.get("caretrace_role")
     if explicit:

@@ -32,5 +32,5 @@ def database_identity(url: str) -> dict[str, str]:
 
 def assert_test_database(url: str) -> None:
     name = database_identity(url)["database"]
-    if "test" not in name:
+    if not name.endswith("_test"):
         raise RuntimeError(f"Refusing to use database {name!r} for tests")
