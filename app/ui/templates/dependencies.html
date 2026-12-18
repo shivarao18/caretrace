@@ -2,6 +2,33 @@
 {% block body %}
 <h1>Dependency view</h1>
 <p class="lede">{{ case.case_ref }} · alias {{ case.public_alias }}</p>
+{% if freshness %}
+<section class="sync-panel" aria-labelledby="context-title">
+  <h2 id="context-title">Shared context · revision {{ freshness.revision }}</h2>
+  <p>Each output lists the revision its agent read. Only drafts that depend on the correction need a refresh.</p>
+  <div class="sync-grid">
+    {% for agent, row in freshness.agents.items() %}
+    <div class="sync-agent">
+      <strong>{{ agent }}</strong>
+      <span class="sync-{{ row.status }}">{{ row.status }}</span>
+      <small>{{ row.reads | join(" / ") }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  {% if freshness.stale %}
+    <p role="status">{{ freshness.stale }} affected output(s) still need attention.</p>
+    {% if interactive and freshness.ready %}
+    <form method="post" action="/cases/{{ case_id }}/refresh">
+      <input type="hidden" name="recall" value="{{ view.recall_id }}">
+      <input type="hidden" name="revision" value="{{ freshness.revision }}">
+      <button type="submit">Refresh affected agents</button>
+    </form>
+    {% else %}<p>Check the review queue before continuing.</p>{% endif %}
+  {% else %}
+    <p role="status">No stale outputs remain. Revised drafts still require human review.</p>
+  {% endif %}
+</section>
+{% endif %}
 <p class="path" data-path="{{ path_text }}">Affected path: {{ path_text or "none" }}</p>
 <div class="graph-wrap">
   {{ svg }}

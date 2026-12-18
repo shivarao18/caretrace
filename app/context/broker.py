@@ -38,6 +38,7 @@ class AccessBroker:
         run_id,
         fact_keys: list[str],
         artifact_logical_ids: list[str],
+        conversation_id: str | None = None,
         datapack_override: str | None = None,
     ) -> dict[str, Any]:
         self._reject_override(actor, datapack_override, case_id, "build_manifest")
@@ -71,6 +72,7 @@ class AccessBroker:
         if "ct-clinical" in packs and facts:
             raw = self.meko.knowledgebase_search(
                 datapack_id="ct-clinical",
+                conversation_id=conversation_id,
                 query="assigned-case",
                 agent_id=actor.subject,
             )
@@ -80,7 +82,7 @@ class AccessBroker:
                 datapack_id="ct-payer",
                 query="eligibility",
                 agent_id=actor.subject,
-                run_id=str(run_id),
+                conversation_id=conversation_id,
             )
             _reject_unmapped(raw)
         artifacts = []
@@ -107,6 +109,7 @@ class AccessBroker:
             digest = artifact["content_hash"]
             data, remote_hash = self.meko.artifact_get_bytes(
                 datapack_id=packs[0], content_hash=digest, agent_id=actor.subject,
+                conversation_id=conversation_id,
             )
             if remote_hash != digest or sha256_bytes(data) != digest:
                 raise RuntimeError("Unverified Meko handoff")
@@ -263,13 +266,11 @@ class AccessBroker:
         self.cache[cache_key] = payload
         return copy.deepcopy(payload)
 
-    def record_agent_turn(self, *, actor: Actor, pack: str, run_id, logical_id: str, prose: str) -> dict[str, str]:
-        """Create or reuse the run conversation, then append one message.
-
-        Memory-only writes show up on the Memories tab. The portal conversation
-        list shows a thread only after conversation_add_message.
-        """
-        session_id = f"{run_id}:{actor.normalized_role()}"
+    def begin_turn(self, actor, run_id, logical_id):
+        # Start before retrieval so reads, artifact writes and the final message
+        # all belong to one trace, even for two outputs by the same agent.
+        pack = packs_for(actor.role)[0]
+        session_id = f"{run_id}:{actor.normalized_role()}:{logical_id}"
         created = self.meko.conversation_create(
             datapack_id=pack,
             agent_id=actor.subject,
@@ -278,12 +279,16 @@ class AccessBroker:
             run_id=str(run_id),
             metadata={"synthetic": True, "logical_id": logical_id},
         )
+        return created
+
+    def record_agent_turn(self, *, actor, pack, run_id, logical_id, prose, created):
         self.meko.conversation_add_message(
             datapack_id=pack,
             conversation_id=created["conversation_id"],
             agent_id=actor.subject,
             input=f"Prepare synthetic draft {logical_id}. Not for clinical use.",
             output=prose,
+            seed=f"{run_id}:{logical_id}",
             metadata={"logical_id": logical_id, "synthetic": True},
         )
         trace_ref = created.get("trace_ref") or f"meko-session:{created['conversation_id']}"

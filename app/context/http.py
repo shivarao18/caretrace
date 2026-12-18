@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import uuid
 from typing import Any
 
 import httpx
@@ -34,6 +35,7 @@ class MekoHttpClient:
         self._http = http or httpx.Client(timeout=30.0)
         self._session_id: str | None = None
         self._rpc_id = 1
+        self._standalone = {}
         self._pack_ids = pack_ids
 
     def close(self) -> None:
@@ -128,16 +130,34 @@ class MekoHttpClient:
             content_base64=base64.b64encode(content).decode("ascii"),
             content_type=content_type,
             agent_id=agent_id,
+            **kwargs,
         )
 
     def artifact_get_bytes(self, *, datapack_id: str, content_hash: str, agent_id: str, **kwargs: Any) -> tuple[bytes, str]:
-        payload = self.artifact_get(datapack_id=datapack_id, content_hash=content_hash, agent_id=agent_id)
+        payload = self.artifact_get(datapack_id=datapack_id, content_hash=content_hash, agent_id=agent_id, **kwargs)
         encoded = payload.get("content_base64") or payload.get("content_base64_large")
         if not encoded:
             raise MekoClientError("artifact response did not include bytes")
         return base64.b64decode(encoded), payload.get("content_hash") or content_hash
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        arguments = dict(arguments)
+        # Standalone D8 and access checks also need a trace parent. Keep it
+        # isolated by actor and logical pack, before resolving physical IDs.
+        if name in {"artifact_put", "artifact_get", "memory_add", "memory_search",
+                    "knowledgebase_search"} and not arguments.get("conversation_id"):
+            pack, agent = arguments.get("datapack_id"), arguments.get("agent_id")
+            key = (pack, agent)
+            if key not in self._standalone:
+                created = self.conversation_create(datapack_id=pack, agent_id=agent,
+                                                   session_id=uuid.uuid4().hex)
+                self._standalone[key] = created["conversation_id"]
+            arguments["conversation_id"] = self._standalone[key]
+        # These MCP parameters are JSON strings, even though the domain layer
+        # and local test double work with structured Python values.
+        for field in ("metadata", "messages"):
+            if isinstance(arguments.get(field), (dict, list)):
+                arguments[field] = json.dumps(arguments[field], separators=(",", ":"))
         if self._pack_ids is not None:
             pack = arguments.get("datapack_id")
             if pack not in self._pack_ids:
@@ -158,7 +178,22 @@ class MekoHttpClient:
         result = parsed.get("result") or {}
         if result.get("isError"):
             raise MekoClientError(f"meko tool {name} returned an error")
-        return _tool_payload(result)
+        data = _tool_payload(result)
+        if data.get("error"):
+            raise MekoClientError(f"meko tool {name} returned an application error")
+        if name == "conversation_create":
+            # The service can normalize session_id. Only its returned ID is authoritative.
+            cid = data.get("conversation_id") or data.get("id")
+            if not isinstance(cid, str) or not cid:
+                raise MekoClientError("Missing conversation ID")
+            data["conversation_id"] = cid
+        if name == "memory_add" and "memory_id" not in data and data.get("id"):
+            data["memory_id"] = data["id"]
+        if name == "memory_search":
+            for hit in data.get("results") or []:
+                if "memory_id" not in hit and hit.get("id"):
+                    hit["memory_id"] = hit["id"]
+        return data
 
     def _ensure_session(self) -> None:
         if self._session_id:

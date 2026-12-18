@@ -41,8 +41,10 @@ def run_agent_step(
         subject=actor_subject or f"agent:{agent}",
         assigned_case_ids=frozenset({str(case_id)}),
     )
+    created = broker.begin_turn(actor, run_id, logical_id)
     manifest = broker.build_manifest(
         actor,
+        conversation_id=created["conversation_id"],
         case_id=case_id,
         run_id=run_id,
         fact_keys=fact_keys,
@@ -96,6 +98,7 @@ def run_agent_step(
     )
     stored = broker.meko.artifact_put_bytes(
         datapack_id=packs_for(actor.role)[0],
+        conversation_id=created["conversation_id"],
         filename=f"{run_id}-{logical_id}.json",
         content=canonical_json(content),
         content_type="application/json",
@@ -106,6 +109,7 @@ def run_agent_step(
     _record_turn(
         conn,
         broker=broker,
+        created=created,
         actor=actor,
         run_id=run_id,
         logical_id=logical_id,
@@ -115,11 +119,12 @@ def run_agent_step(
     return published
 
 
-def _record_turn(conn, *, broker, actor, run_id, logical_id, prose: str, decision_id) -> None:
+def _record_turn(conn, *, broker, created, actor, run_id, logical_id, prose: str, decision_id) -> None:
     """Portal conversations only list threads that received conversation_add_message."""
     pack = packs_for(actor.role)[0]
     try:
         recorded = broker.record_agent_turn(
+            created=created,
             actor=actor,
             pack=pack,
             run_id=run_id,

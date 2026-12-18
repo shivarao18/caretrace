@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("doctor", help="Validate environment, database, packs, and Meko status")
     demo = sub.add_parser("demo", help="Seed a new synthetic run and start the reviewer workspace")
     demo.add_argument("--fresh", action="store_true", help="Migrate and seed a new run id without clearing existing rows")
+    demo.add_argument("--interactive", action="store_true", help="Pause after the correction for reviewer refresh")
     demo.add_argument("--live", action="store_true", help="Use configured Meko packs and model for synthetic data")
     smoke = sub.add_parser("smoke", help="Run the synthetic Meko integration spike")
     smoke.add_argument("--live", action="store_true", help="Call Meko with the server-side API key")
@@ -54,8 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         try:
             with connect(settings.database_url) as conn:
-                seeded = prepare_fresh(conn, fixtures_root=ROOT / "fixtures", llm=llm, meko=meko)
+                seeded = prepare_fresh(conn, fixtures_root=ROOT / "fixtures", llm=llm, meko=meko,
+                                       pause_for_review=args.interactive)
             app = create_app(meko)
+            # Keep the original adapter for refresh, including an explicitly chosen live model.
+            app.state.refresh_llm = llm
             app.state.demo_case_id = seeded["case_id"]
             app.state.mode = ("Live Meko" if args.live else "Simulated Meko") + (
                 " / deterministic drafts" if isinstance(llm, OfflineLLM) else " / OpenAI drafts")

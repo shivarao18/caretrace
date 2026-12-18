@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import SYNTHETIC_NOTICE
@@ -13,6 +13,7 @@ from app.context.packs import Actor
 from app.core.errors import BrokerDenied, ResourceNotFound, ConfirmationRequired
 from app.core.learning import publish_rule, evaluate_record, load_records
 from app.core.cases import create_case, new_id
+from app.core.recovery import run_recovery
 from app.context.http import MekoClientError
 from app.ui import render_page
 from app.ui.pages import dependency_context, queue_context, timeline_context
@@ -113,7 +114,34 @@ def dependencies(case_id: str, request: Request, select: str | None = None):
         actor = _ui_actor(request, conn)
         _reviewer_only(actor, case_id)
         ctx = dependency_context(conn, parse_uuid(case_id), actor, get_settings().demo_timezone, select)
+    ctx["interactive"] = hasattr(request.app.state, "refresh_llm")
     return _page(request, "dependencies.html", case_id, actor=actor, title="Dependency view", **ctx)
+
+
+@router.post("/cases/{case_id}/refresh")
+def refresh(case_id: str, request: Request, recall: str = Form(), revision: int = Form()):
+    # Accept no agent list or model choice from the browser. Only the seeded
+    # case and its existing recovery job may be replayed by the demo reviewer.
+    if case_id != getattr(request.app.state, "demo_case_id", None):
+        raise BrokerDenied("not_assigned")
+    _reviewer_only(actor_from_request(request), case_id)
+    with _conn(request) as conn:
+        job = conn.execute(
+            """
+            SELECT r.id, c.revision, j.payload
+            FROM cases c JOIN recalls r ON r.case_id = c.id
+            JOIN jobs j ON j.recall_id = r.id AND j.payload ? 'origin_fact_ids'
+            WHERE c.id = %s AND r.state = 'open' AND j.state = 'queued'
+            ORDER BY r.created_at DESC LIMIT 1 FOR UPDATE OF j SKIP LOCKED
+            """, (parse_uuid(case_id),)
+        ).fetchone()
+        # Lock through worker selection so a double click cannot spend twice.
+        # Publication still checks the revision if evidence changes mid-run.
+        if (not job or recall != str(job["id"]) or revision != job["revision"]
+                or job["payload"]["case_revision"] != revision):
+            return HTMLResponse("Case changed or refresh already started. Reload the dependency view.", 409)
+        run_recovery(conn, request.app.state.refresh_llm, recall_id=job["id"])
+    return RedirectResponse(f"/cases/{case_id}/dependencies", status_code=303)
 
 
 @router.get("/cases/{case_id}/access", response_class=HTMLResponse)

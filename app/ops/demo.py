@@ -14,7 +14,7 @@ from app.core.migrate import apply_migrations
 from app.core.recovery import run_recovery
 from app.core.scenario import load_scenario, play_scenario
 
-def prepare_fresh(conn, *, fixtures_root, llm=None, meko=None) -> dict[str, Any]:
+def prepare_fresh(conn, *, fixtures_root, llm=None, meko=None, pause_for_review=False) -> dict[str, Any]:
     apply_migrations(conn)
     before = conn.execute("SELECT COUNT(*) AS n FROM cases").fetchone()["n"]
     run_token = uuid.uuid4()
@@ -30,7 +30,10 @@ def prepare_fresh(conn, *, fixtures_root, llm=None, meko=None) -> dict[str, Any]
     opened = (played["recalls"][-1].get("recall") or {}) if played["recalls"] else {}
     if opened.get("recall_id"):
         recall_id = opened["recall_id"]
-        run_recovery(conn, llm or OfflineLLM(), recall_id=recall_id)
+        # The report already froze its dependents and queued exactly one graph replay.
+        # Pausing here exposes that real intermediate state without inventing stale flags.
+        if not pause_for_review:
+            run_recovery(conn, llm or OfflineLLM(), recall_id=recall_id)
     _seed_note(conn, played["case_id"])
     records = {record["record"]: record for record in load_records()}
     for key in ("A", "B", "C"):

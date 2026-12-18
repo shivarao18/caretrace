@@ -100,7 +100,14 @@ def test_http_client_spike_uses_the_same_protocol():
             return httpx.Response(202, content=b"")
         name = body["params"]["name"]
         arguments = body["params"]["arguments"]
+        if name in {"artifact_put", "artifact_get", "memory_search", "memory_add",
+                    "knowledgebase_search", "conversation_add_message"}:
+            assert arguments["conversation_id"] in double.conversations
+        if "metadata" in arguments:
+            assert isinstance(json.loads(arguments["metadata"]), dict)
         result = getattr(double, name)(**arguments)
+        if name == "conversation_create":
+            result = {"id": result["conversation_id"]}
         payload = {
             "jsonrpc": "2.0",
             "id": body["id"],

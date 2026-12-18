@@ -99,6 +99,7 @@ def dependency_context(conn, case_id, actor: Actor, zone: str, selected: str | N
     return {
         "case": _case_public(conn.execute("SELECT * FROM cases WHERE id = %s", (case_id,)).fetchone()),
         "view": view,
+        "freshness": _freshness(conn, case_id, view) if recall else None,
         "selected": selected,
         "path": path,
         "path_text": " → ".join(path),
@@ -298,3 +299,39 @@ def _esc(value: str) -> str:
         .replace(">", "&gt;")
         .replace('"', "&quot;")
     )
+
+
+def _freshness(conn, case_id, view):
+    # The case clock advances on every publication. Comparing numbers alone
+    # would mark A5 stale even though the recalled fact never reached it.
+    # The graph worker freezes exactly the output versions in the recall.
+    job = conn.execute(
+        """
+        SELECT c.revision, j.state, j.payload
+        FROM cases c JOIN recalls r ON r.case_id = c.id
+        JOIN jobs j ON j.recall_id = r.id AND j.payload ? 'origin_fact_ids'
+        WHERE c.id = %s AND r.id = %s
+        """, (case_id, view["recall_id"])
+    ).fetchone()
+    if not job:
+        return None
+    affected = {r["logical_id"] for r in conn.execute(
+        """SELECT a.logical_id FROM recall_items i JOIN artifacts a ON a.id=i.artifact_id
+           WHERE i.recall_id=%s""", (view["recall_id"],)
+    )}
+    agents = {}
+    stale = 0
+    for node in view["nodes"]:
+        if node["kind"] != "artifact" or node["agent"] == "Search":
+            continue
+        # A3 and A4 share one agent. Preserve both input revisions and make
+        # a partial failure visible until every affected output is rebuilt.
+        row = agents.setdefault(node["agent"], {"reads": [], "status": "Unaffected"})
+        row["reads"].append(f"{node['id']} · r{node['input_revision']}")
+        if node["frozen"]:
+            row["status"] = "Stale"
+            stale += 1
+        elif node["id"] in affected and row["status"] != "Stale":
+            row["status"] = "Refreshed"
+    return dict(revision=job["revision"], agents=agents, stale=stale,
+                ready=job["state"] == "queued" and job["payload"]["case_revision"] == job["revision"])

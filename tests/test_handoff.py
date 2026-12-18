@@ -56,7 +56,11 @@ def test_live_pack_mapping():
     def respond(request):
         msg = json.loads(request.content)
         if msg["method"] == "tools/call":
-            calls.append(msg["params"]["arguments"]["datapack_id"])
+            args = msg["params"]["arguments"]
+            if msg["params"]["name"] == "conversation_create":
+                return httpx.Response(200, json={"result": {"structuredContent": {"id": "trace-1"}}})
+            assert args["conversation_id"] == "trace-1"
+            calls.append(args["datapack_id"])
         return httpx.Response(200, headers={"mcp-session-id": "fixture"},
                               json={"result": {"structuredContent": {"results": []}}})
 

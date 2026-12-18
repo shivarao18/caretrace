@@ -144,6 +144,9 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, 
                 "order": order,
                 "recall_id": recall["id"],
             }
+        # Each successful publication advances the case clock. A retry must resume
+        # from our last successful write, never adopt an unrelated later revision.
+        payload["case_revision"] = expected_revision
         completed.add(logical_id)
         order.append(logical_id)
         _remember_progress(conn, job_id, payload, completed)
@@ -395,7 +398,7 @@ def _lease(conn, recall_id):
         WHERE id = (
             SELECT id
             FROM jobs
-            WHERE state = 'queued'
+            WHERE state = 'queued' AND payload ? 'origin_fact_ids'
               AND (%(recall_id)s::uuid IS NULL OR recall_id = %(recall_id)s)
             ORDER BY created_at
             FOR UPDATE SKIP LOCKED

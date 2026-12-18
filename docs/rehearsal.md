@@ -21,7 +21,18 @@ $env:TEST_DATABASE_URL = "postgresql://caretrace:caretrace@127.0.0.1:5432/caretr
 
 Set DATABASE_URL in .env for the separate demo database before starting the app. The test URL must use your own dedicated test role and database. The example assumes the local README credentials. The test suite uses a unique schema per session. Fixture bytes are pinned to LF across platforms.
 
-Open http://127.0.0.1:8000 and inspect the timeline and dependency view. The demo computes the correction before the server starts. It displays a completed replay. It does not animate a live event or dispatch a real message.
+Open http://127.0.0.1:8000 and inspect the timeline and dependency view. The default demo starts after replay. To pause after the late report arrives, use the interactive option below. No real message is dispatched.
+
+## Interactive revision check
+
+Run `python -m app demo --fresh --interactive` and open Dependency view. The report has arrived and the existing recall job is waiting. The shared revision is the local PostgreSQL case clock. Each smaller r-number identifies the case snapshot read by that specific execution. It is not a Meko-internal counter.
+
+1. Look for three stale agents and four frozen outputs. Call preparation owns both A3 and A4. The payer read an older snapshot but A5 has no dependency on the disputed result.
+2. Select Refresh affected agents. The reviewer starts the queued recovery job against the displayed case revision. The worker rebuilds A1 through A4 in dependency order. It keeps A5 at version 1.
+3. Inspect A3 before and after, then open the review queue for A4. Refreshed means the affected draft was replaced. Human approval and follow-up remain separate.
+4. If another reviewer already started the refresh or the revision changed, reload the dependency view. A held job or failed parent requires review. Start a fresh synthetic run to rehearse again.
+
+Add `--live` only after configuring the packs below. The initial handoffs use the configured Meko client. Recovery uses the saved ledger manifests and the same model adapter. The original conversation reference belongs to the initial decision.
 
 ## Live rehearsal
 
@@ -42,7 +53,9 @@ Open http://127.0.0.1:8000 and inspect the timeline and dependency view. The dem
 
 ## Remaining verification and claim limits
 
-The December 17 review ran 57 tests using Python 3.12, PostgreSQL 17 and offline or mock adapters. One Starlette/AnyIO deprecation warning was observed. No live Meko or OpenAI account was exercised. Verify the actual MCP response shapes, artifact bytes, memory indexing and model JSON before relying on a recording. The Meko API reference is at https://docs.mekodata.ai/reference/mcp-server/.
+The December 18 revision ran 58 tests using Python 3.12, PostgreSQL 17 and offline or mock adapters. One Starlette/AnyIO deprecation warning was observed. No live Meko or OpenAI account was exercised. Verify the actual MCP response shapes, artifact bytes, memory indexing and model JSON before relying on a recording. The Meko API reference is at https://docs.mekodata.ai/reference/mcp-server/.
+
+The December 18 adapter follows the supplied MCP definitions for conversation IDs and JSON metadata. Tool-specific response wrappers and memory indexing remain unverified. The application call counter excludes additional HTTP adapter setup calls such as standalone conversation creation.
 
 The existing smoke command creates and then attempts to delete a new datapack. Free-tier allowance is cumulative. Check remaining capacity before using it. The demo reuses configured packs. The 800-operation evaluation guard is an application limit, not an account balance.
 

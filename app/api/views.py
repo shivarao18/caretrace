@@ -20,7 +20,7 @@ def recall_view(conn, recall_id, actor: Actor) -> dict[str, Any]:
     artifacts = list(
         conn.execute(
             """
-            SELECT a.*, d.agent, d.conversation_id, d.trace_ref, d.created_at AS decided_at
+            SELECT a.*, d.agent, d.case_revision, d.conversation_id, d.trace_ref, d.created_at AS decided_at
             FROM artifacts a
             JOIN decisions d ON d.id = a.decision_id
             WHERE a.case_id = %s AND d.run_id = %s
@@ -108,6 +108,7 @@ def recall_view(conn, recall_id, actor: Actor) -> dict[str, Any]:
                 "version": artifact["version"],
                 "agent": _agent_label(artifact["agent"]),
                 "frozen": artifact["frozen"],
+                "input_revision": artifact["case_revision"] if role == "reviewer" else None,
             }
         )
         source = traced.get(label) or artifact

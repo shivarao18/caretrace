@@ -6,6 +6,10 @@ CareTrace is a ContextCon Theme 06 prototype. When a shared fact is overturned, 
 
 The ledger is local PostgreSQL. On the free-tier Meko account checked Dec 17, 2026, `meko_default_datapack` returned an empty YSQL connection string, an empty username, and an empty universe id, and no `amp_*` tools were exposed. Meko is used for memory, conversations, knowledge, artifacts, and traces. Facts, edges, and recall jobs stay in Postgres. Details are in `docs/meko-spike.md`.
 
+## Interactive recall
+
+Run `python -m app demo --fresh --interactive`. Open **Dependency view** and select **Refresh affected agents** to rebuild the affected drafts while preserving the independent payer output. The shared revision is the local case clock. See [the walkthrough](docs/rehearsal.md#interactive-revision-check).
+
 ## Start here
 
 See [the rehearsal guide](docs/rehearsal.md) for the verified handoff, the two demo modes and remaining limitations. Use an empty synthetic database for each independent rehearsal. Keep the app on loopback. Roles are selectable for a demonstration and provide no user authentication.

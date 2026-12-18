@@ -71,3 +71,13 @@ a[data-on-path="1"] .node { fill: #e7f3f2; }
   .split { grid-template-columns: 1fr; }
   .roles { margin-left: 0; }
 }
+
+.sync-panel { background:var(--card); padding:1rem 1.25rem; border:1px solid var(--line); margin-bottom:1rem; }
+.sync-panel h2 { margin:0; color:var(--teal); }
+.sync-panel p, .sync-grid { font: 1rem/1.45 "Segoe UI",sans-serif; }
+.sync-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:.75rem; }
+.sync-agent { display:grid; padding:.75rem; gap:.25rem; border-top:3px solid var(--teal); background:var(--paper); }
+.sync-agent span { font-weight:650; }
+.sync-Stale { color:var(--bad); }
+.sync-Refreshed { color:var(--ok); }
+.sync-Unaffected, .sync-agent small { color:var(--muted); }
