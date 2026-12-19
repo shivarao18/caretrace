@@ -1,0 +1,13 @@
+CareTrace v5 | Clinical correction guide | Synthetic D4 example
+
+This guide describes the expected scenario. Confirm each event against the conversations for one run. The ledger records current review status. Do not combine versions from different runs.
+
+A cited report could not be matched to the synthetic record. The correction invalidates reliance on F1. Follow actual dependencies in order.
+A1-v2 (intake) replaces the original draft that relied on F1. The source must be verified.
+A2-v2 (reconciliation) uses revised A1. The original approval is suspended.
+A3-v2 (call preparation) uses revised A2. The queued dispatch is paused.
+A4-v2 (call preparation) uses revised A3. The original was delivered. A reviewer must handle follow-up. A new draft does not undo delivery.
+
+A5 uses an independent eligibility input. There is no dependency path from F1 to A5. The retrieval-only example A-RETRIEVED was never used as evidence. Both stay outside this recall.
+
+Look for CareTrace conversations with matching run IDs, version labels and SHA-256 references. The file bytes live in artifact storage. A knowledge search alone cannot establish whether an artifact exists. Cite evidence and flag any missing version. For demonstration only.

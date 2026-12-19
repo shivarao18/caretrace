@@ -115,7 +115,8 @@ class InMemoryMeko:
             content_head_base64=base64.b64encode(content[:3072]).decode("ascii"),
             agent_id=agent_id,
         )
-        self.accept_upload(created["key"], content)
+        if not created.get("already_uploaded"):
+            self.accept_upload(created["key"], content)
         status = self.knowledgebase_document_status(datapack_id=datapack_id, document_key=created["key"])
         return {
             "document_id": status["document_id"],

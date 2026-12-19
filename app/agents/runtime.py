@@ -96,6 +96,13 @@ def run_agent_step(
         conversation_id=None,
         trace_ref=None,
     )
+    trace_publication(conn, broker=broker, actor=actor, created=created, run_id=run_id,
+                      logical_id=logical_id, content=content, published=published, manifest=manifest)
+    return published
+
+
+def trace_publication(conn, *, broker, actor, created, run_id, logical_id, content, published, manifest, previous=None):
+    """Verify the canonical bytes before linking the decision to its agent turn."""
     stored = broker.meko.artifact_put_bytes(
         datapack_id=packs_for(actor.role)[0],
         conversation_id=created["conversation_id"],
@@ -106,20 +113,34 @@ def run_agent_step(
     )
     if stored.get("content_hash") != published["content_hash"]:
         raise RuntimeError("Meko artifact hash mismatch")
+    # Only share labels already in the role-scoped manifest. Never forward raw facts.
+    summary = f"Original draft. State {published['action_state']}."
+    if previous is not None:
+        summary = (f"Revised after a source correction. Replaces {published['logical_id']}-v{previous}. "
+                   f"Disposition {content['diff']['review_status']['after']}.")
+    if packs_for(actor.role)[0] == "ct-clinical":
+        inputs = [f["fact_key"] for f in manifest.get("facts", [])]
+        inputs += [a["logical_id"] for a in manifest.get("artifacts", [])]
+        changes = manifest.get("substitutions", {})
+        for label, values in (("Inputs", inputs), ("Removed facts", changes.get("removed_facts")),
+                              ("Replaced inputs", changes.get("replaced_artifacts"))):
+            if values:
+                summary += f" {label} {', '.join(values)}."
+    evidence = {"summary": summary, "sha256": published["content_hash"], "version": published["version"]}
     _record_turn(
         conn,
+        evidence=evidence,
         broker=broker,
         created=created,
         actor=actor,
         run_id=run_id,
         logical_id=logical_id,
-        prose=response.prose,
+        prose=content["prose"],
         decision_id=published["decision_id"],
     )
-    return published
 
 
-def _record_turn(conn, *, broker, created, actor, run_id, logical_id, prose: str, decision_id) -> None:
+def _record_turn(conn, *, broker, created, actor, run_id, logical_id, prose: str, decision_id, evidence) -> None:
     """Portal conversations only list threads that received conversation_add_message."""
     pack = packs_for(actor.role)[0]
     try:
@@ -130,6 +151,7 @@ def _record_turn(conn, *, broker, created, actor, run_id, logical_id, prose: str
             run_id=run_id,
             logical_id=logical_id,
             prose=prose,
+            evidence=evidence,
         )
     except Exception:
         with conn.transaction():

@@ -1,0 +1,7 @@
+CareTrace v5 | R1 process rule guide | Synthetic intake example
+
+CareTrace rule R1, version 1, applies only to intake template T2. Both conditions are required. The status is stopped and the stop date is missing. The action request_date_verification creates a verification task and holds the incomplete record. A complete date does not trigger that task.
+
+A stored definition is historical evidence. It does not establish permission to execute. Review approval comes first. Activation requires exact read-back of the approved definition and its memory ID. Revocation stops reuse even if an earlier copy remains searchable.
+
+Compare CareTrace lifecycle conversations for one rule instance. Separate repeated experiments by instance. Cite the events you actually found. Only the CareTrace PostgreSQL ledger can confirm current status. This guide is not an activation event.

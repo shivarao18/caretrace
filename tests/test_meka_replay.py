@@ -41,6 +41,8 @@ def test_rule_roundtrip_with_agent_scoped_conversations(conn, replay):
             sessions[agent] = f"trace-{len(sessions)}"
             return {"id": sessions[agent], "agent_id": agent, "metadata": {}}
         assert args["conversation_id"] == sessions[agent]
+        if name == "conversation_add_message":
+            return {"status": "accepted", "message_id": "event", "conversation_id": sessions[agent]}
         if name == "memory_add":
             assert json.loads(args["metadata"])["synthetic"]
             row = {"id": "mem-1", "memory": args["text"], "role": "user"}
@@ -136,3 +138,19 @@ def test_inline_artifact_with_separate_reader_trace(replay):
     saved = client.artifact_put_bytes(datapack_id="p", agent_id="writer", filename="ct6f29.txt", content=b"CT6F29")
     assert client.artifact_get_bytes(datapack_id="p", agent_id="reader",
                                      content_hash=saved["content_hash"]) == (b"CT6F29", "digest")
+
+
+def test_budget_counts_automatic_trace_once_per_actor_and_pack(replay):
+    from eval.suite import _CountingMeko
+
+    def respond(name, args):
+        if name == "conversation_create":
+            return {"id": "parent"}
+        assert args["conversation_id"] == "parent"
+        return {"results": []}
+
+    client = _CountingMeko(replay(respond))
+    for _ in range(2):
+        client.memory_search(datapack_id="ct-payer", agent_id="reader", query="synthetic")
+    assert len(client.calls) == 3
+    assert sum(c["tool"] == "conversation_create" for c in client.calls) == 1

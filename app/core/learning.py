@@ -21,7 +21,7 @@ from app.core.hashutil import canonical_json
 ROOT = Path(__file__).resolve().parents[2]
 RECORDS = ROOT / "fixtures" / "d5d8" / "records"
 RULE_KEY = "R1"
-_TOP = {"rule_id", "version", "template", "when", "action", "scope"}
+_TOP = {"application", "rule_id", "version", "template", "when", "action", "scope"}
 _WHEN = {"status", "stop_date"}
 _ACTIONS = {"request_date_verification"}
 _UNSAFE = ("patient", "source_ref", "report", "prose", "note", "amount", "body", "identifier")
@@ -91,6 +91,32 @@ def propose_rule(conn) -> dict[str, Any] | None:
     return dict(row)
 
 
+def _publish_event(conn, meko, rule):
+    """Best effort after ledger commit. A portal outage must never undo revocation."""
+    if meko is None:
+        return
+    instance = str(rule["id"])
+    state = rule["status"]
+    label = f"CareTrace R1 v1 | {state} | {instance[:8]}"
+    event = {"approved": "Reviewer confirmed the proposal. Activation still requires exact read-back.",
+             "active": "The approved definition passed exact read-back and was activated.",
+             "revoked": "Reviewer revoked this rule. Cached definitions cannot authorize reuse."}[state]
+    args = dict(datapack_id="ct-learnings", agent_id="caretrace:rules")
+    seed = f"caretrace:{instance}:{state}"
+    try:
+        turn = meko.conversation_create(**args, title=label, session_id=seed, run_id=instance,
+                                        metadata={"application": "CareTrace", "synthetic": True,
+                                                  "instance": instance, "event": state})
+        meko.conversation_add_message(
+            **args, conversation_id=turn["conversation_id"], seed=seed,
+            input=f"{label}. Synthetic rule instance {instance}. Historical event only.",
+            output=f"{event} Check the CareTrace ledger for current status.")
+    except Exception:
+        write_audit(conn, actor="caretrace:rules", action="rule_event_unavailable",
+                    outcome="degraded", refs={"rule_key": RULE_KEY, "reason": state})
+        conn.commit()
+
+
 def approve_rule(conn, *, rule_id, version: int, reviewer: str, confirmed: bool) -> dict[str, Any]:
     if confirmed is not True:
         raise ConfirmationRequired()
@@ -134,11 +160,14 @@ def publish_rule(conn, meko, *, rule_id, reviewer: str = "maria") -> dict[str, A
     if rule["status"] == "active" and rule["meko_ref"]:
         conn.commit()
         return _public_rule(rule)
+    # Approval alone stays local. Only explicit publication exports its history.
+    if rule["status"] == "approved":
+        _publish_event(conn, meko, rule)
     stored = meko.memory_add(
         datapack_id="ct-learnings",
         agent_id=f"reviewer:{reviewer}",
         text=canonical_json(payload).decode("utf-8"),
-        metadata={"synthetic": True, "rule_id": RULE_KEY},
+        metadata={"synthetic": True, "application": "CareTrace", "rule_id": RULE_KEY, "instance": str(rule_id)},
     )
     if not _read_back(meko, payload, stored["memory_id"], agent_id=f"intake-clean:{reviewer}"):
         write_audit(
@@ -174,10 +203,11 @@ def publish_rule(conn, meko, *, rule_id, reviewer: str = "maria") -> dict[str, A
         )
     current = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     conn.commit()
+    _publish_event(conn, meko, current)
     return _public_rule(current)
 
 
-def revoke_rule(conn, *, rule_id, reviewer: str) -> dict[str, Any]:
+def revoke_rule(conn, *, rule_id, reviewer: str, meko=None) -> dict[str, Any]:
     rule = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     if rule is None:
         raise KeyError(str(rule_id))
@@ -192,6 +222,8 @@ def revoke_rule(conn, *, rule_id, reviewer: str) -> dict[str, Any]:
         )
     current = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     conn.commit()
+    if rule["status"] != "revoked":
+        _publish_event(conn, meko, current)
     return _public_rule(current)
 
 
@@ -272,6 +304,7 @@ def serialize_rule(rule) -> dict[str, Any]:
     if set(condition) - _WHEN:
         raise UnsafeRule("unsafe_field")
     payload = {
+        "application": "CareTrace",
         "rule_id": rule["rule_key"],
         "version": int(rule["version"]),
         "template": rule["template"],
@@ -284,7 +317,7 @@ def serialize_rule(rule) -> dict[str, Any]:
 
 
 def reject_unsafe(payload: dict[str, Any]) -> None:
-    if set(payload) != _TOP:
+    if set(payload) != _TOP or payload["application"] != "CareTrace":
         raise UnsafeRule("unsafe_field")
     when = payload["when"]
     if not isinstance(when, dict) or set(when) != _WHEN:
@@ -373,7 +406,7 @@ def run_experiment(conn, meko) -> dict[str, Any]:
     complete = evaluate_record(
         conn, meko, record=records["E"], case_id=e_case["id"], agent_id="intake-session-2"
     )
-    revoked = revoke_rule(conn, rule_id=proposed["id"], reviewer="maria")
+    revoked = revoke_rule(conn, rule_id=proposed["id"], reviewer="maria", meko=meko)
     after_revoke = evaluate_record(
         conn, meko, record=records["D"], case_id=d_case["id"], agent_id="intake-session-3"
     )
@@ -458,13 +491,16 @@ def _matching_hit(raw: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def _read_back(meko, payload: dict[str, Any], memory_id: str, *, agent_id: str) -> bool:
     found = meko.memory_search(datapack_id="ct-learnings", query=RULE_KEY, agent_id=agent_id)
-    return _verified(found, payload, memory_id)
+    return _verified(found, payload, memory_id, legacy=False)
 
 
-def _verified(found, payload, memory_id) -> bool:
-    expected = canonical_json(payload).decode("utf-8")
+def _verified(found, payload, memory_id, *, legacy=True) -> bool:
+    expected = [canonical_json(payload).decode("utf-8")]
+    if legacy:
+        # A v4 active ledger reference can still point to the exact unbranded definition.
+        expected.append(canonical_json({k: v for k, v in payload.items() if k != "application"}).decode("utf-8"))
     for item in (found or {}).get("results") or []:
-        if str(item.get("memory_id")) == str(memory_id) and item.get("text") == expected:
+        if str(item.get("memory_id")) == str(memory_id) and item.get("text") in expected:
             return True
     return False
 

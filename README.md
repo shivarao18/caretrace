@@ -1,4 +1,8 @@
-# CareTrace v3
+# CareTrace v5
+
+[WorkbenchLM walkthrough and prompts](docs/workbench/README.md) · [Verification and usage](docs/verification/README.md)
+
+The v5 synthetic demo adds searchable conversations, versioned artifact references, and rule history. Run `python -m app.ops.workbench` once on a new deployment to publish the two guides. This uses the configured Meka key and existing datapacks. The current demo packs already have both guides. Keep credentials in a local .env file.
 
 Synthetic data only. Not for clinical use.
 

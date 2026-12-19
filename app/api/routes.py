@@ -210,7 +210,7 @@ async def post_revoke(rule_id: str, request: Request):
     with _conn(request) as conn:
         try:
             result = revoke_rule(
-                conn,
+                conn, meko=request.app.state.meko,
                 rule_id=parse_uuid(rule_id),
                 reviewer=actor.subject,
             )

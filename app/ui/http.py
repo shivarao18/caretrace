@@ -140,7 +140,7 @@ def refresh(case_id: str, request: Request, recall: str = Form(), revision: int 
         if (not job or recall != str(job["id"]) or revision != job["revision"]
                 or job["payload"]["case_revision"] != revision):
             return HTMLResponse("Case changed or refresh already started. Reload the dependency view.", 409)
-        run_recovery(conn, request.app.state.refresh_llm, recall_id=job["id"])
+        run_recovery(conn, request.app.state.refresh_llm, recall_id=job["id"], meko=request.app.state.meko)
     return RedirectResponse(f"/cases/{case_id}/dependencies", status_code=303)
 
 

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app import SYNTHETIC_NOTICE
+from app.context.http import USER_AGENT
 from app.config import KNOWN_PACKS, Settings, get_settings
 from app.core.db import connect, database_identity
 
@@ -92,7 +93,7 @@ def probe_meko(settings: Settings) -> dict:
         with httpx.Client(timeout=5.0) as http:
             health = http.get(
                 settings.meko_rest_url.rstrip("/") + "/health",
-                headers={"User-Agent": "caretrace/0.3"},
+                headers={"User-Agent": USER_AGENT},
             )
             quota = _read_quota(http, settings)
         return {
@@ -114,7 +115,7 @@ def _read_quota(http: httpx.Client, settings: Settings) -> dict:
         settings.meko_rest_url.rstrip("/") + "/usage",
         headers={
             "Authorization": f"Bearer {settings.meko_api_key}",
-            "User-Agent": "caretrace/0.3",
+            "User-Agent": USER_AGENT,
         },
     )
     if response.status_code == 404:

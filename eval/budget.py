@@ -32,5 +32,6 @@ def estimate_final_suite() -> int:
     separately and are not part of the ceiling.
     """
     per_arm = 24
-    controls = 12
-    return 4 * per_arm + controls
+    controls = 30  # Includes standalone setup and three rule lifecycle turns.
+    recovery = 4 * 3  # Open, upload and append for each revised draft.
+    return 4 * per_arm + controls + recovery

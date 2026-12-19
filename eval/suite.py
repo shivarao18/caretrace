@@ -72,7 +72,14 @@ class _CountingMeko:
             if self.spent + len(self.calls) >= USABLE:
                 raise BudgetExceeded(self.spent + len(self.calls) + 1)
             self.calls.append({"tool": name, "datapack_id": kwargs.get("datapack_id")})
-            return target(*args, **kwargs)
+            before = getattr(self._inner, "tool_calls", 0)
+            try:
+                return target(*args, **kwargs)
+            finally:
+                # Standalone reads/writes can also open a trace on the wire.
+                extra = getattr(self._inner, "tool_calls", 0) - before - 1
+                for _ in range(extra):
+                    self.calls.append({"tool": "conversation_create", "datapack_id": kwargs.get("datapack_id")})
 
         return wrapped
 
@@ -335,7 +342,7 @@ def _score_d4(conn, rows, arm, token, llm, meko) -> dict[str, Any]:
     handoff = _handoff(conn, played["case_id"])
     _add(rows, arm, "D4", "handoff_present", int(bool(handoff)), 1, False)
     if arm == "C" and opened:
-        run_recovery(conn, llm, recall_id=played["recalls"][-1]["recall"]["recall_id"])
+        run_recovery(conn, llm, meko=meko, recall_id=played["recalls"][-1]["recall"]["recall_id"])
     after_hash = _artifact_hash(conn, played["case_id"], "A5")
     _add(rows, arm, "D4", "a5_hash_unchanged", int(before_hash == after_hash and before_hash is not None), 1, False)
     clean = all(_active_clean(_latest_content(conn, played["case_id"], key)) for key in expected_set)

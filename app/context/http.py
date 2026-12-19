@@ -10,7 +10,9 @@ from typing import Any
 
 import httpx
 
-USER_AGENT = "caretrace/0.3"
+from app import __version__
+
+USER_AGENT = f"caretrace/{__version__}"
 
 
 class MekoClientError(Exception):
@@ -37,6 +39,10 @@ class MekoHttpClient:
         self._rpc_id = 1
         self._standalone = {}
         self._pack_ids = pack_ids
+
+    @property
+    def tool_calls(self) -> int:
+        return self._rpc_id - 1
 
     def close(self) -> None:
         self._http.close()
@@ -89,22 +95,31 @@ class MekoHttpClient:
             agent_id=agent_id,
         )
         if not created.get("already_uploaded"):
-            upload_url = created.get("upload_url")
-            if not upload_url:
-                raise MekoClientError("knowledge upload did not return an upload URL")
-            put = self._http.post(
-                upload_url,
-                content=content,
-                headers={"Content-Type": "text/plain; charset=utf-8", "User-Agent": USER_AGENT},
-            )
+            upload_url = created.get("url") or created.get("upload_url")
+            if not upload_url or not upload_url.startswith("https://"):
+                raise MekoClientError("Expected an HTTPS upload URL")
+            fields = created.get("fields")
+            try:
+                if fields:
+                    # S3 requires the ordered policy fields before the file.
+                    put = self._http.post(upload_url, data=fields,
+                                          files={"file": (filename, content, "text/plain")})
+                else:
+                    put = self._http.post(upload_url, content=content,
+                                          headers={"Content-Type": "text/plain; charset=utf-8"})
+            except httpx.HTTPError:
+                raise MekoClientError("Knowledge upload transport error") from None
             if put.status_code >= 400:
                 raise MekoClientError(f"knowledge upload failed with status {put.status_code}")
         key = created.get("key") or created.get("document_key")
-        status = self.knowledgebase_document_status(datapack_id=datapack_id, document_key=key)
+        if not key:
+            raise MekoClientError("Missing knowledge document key")
+        status = self.knowledgebase_document_status(datapack_id=datapack_id, document_key=key, agent_id=agent_id)
         return {
             "document_id": status.get("document_id") or created.get("document_id"),
             "content_hash": digest,
-            "state": status.get("state"),
+            "state": status.get("state") or status.get("status"),
+            "key": key,
             "filename": filename,
         }
 
@@ -145,6 +160,7 @@ class MekoHttpClient:
         # Standalone D8 and access checks also need a trace parent. Keep it
         # isolated by actor and logical pack, before resolving physical IDs.
         if name in {"artifact_put", "artifact_get", "memory_add", "memory_search",
+                    "knowledgebase_upload_document", "knowledgebase_document_status",
                     "knowledgebase_search", "datapack_list", "datapack_search"} and not arguments.get("conversation_id"):
             pack, agent = arguments.get("datapack_id"), arguments.get("agent_id")
             key = (pack, agent)
@@ -221,7 +237,7 @@ class MekoHttpClient:
                 "params": {
                     "protocolVersion": "2025-03-26",
                     "capabilities": {},
-                    "clientInfo": {"name": "caretrace", "version": "0.3.0"},
+                    "clientInfo": {"name": "caretrace", "version": __version__},
                 },
             }
         )

@@ -25,7 +25,8 @@ def prepare_fresh(conn, *, fixtures_root, llm=None, meko=None, pause_for_review=
     for event in scenario["events"]:
         if event.get("event_key"):
             event["event_key"] = f"{event['event_key']}-{run_token.hex[:8]}"
-    played = play_scenario(conn, scenario, llm=llm or OfflineLLM(), meko=meko or InMemoryMeko())
+    meko = meko or InMemoryMeko()
+    played = play_scenario(conn, scenario, llm=llm or OfflineLLM(), meko=meko)
     recall_id = None
     opened = (played["recalls"][-1].get("recall") or {}) if played["recalls"] else {}
     if opened.get("recall_id"):
@@ -33,7 +34,7 @@ def prepare_fresh(conn, *, fixtures_root, llm=None, meko=None, pause_for_review=
         # The report already froze its dependents and queued exactly one graph replay.
         # Pausing here exposes that real intermediate state without inventing stale flags.
         if not pause_for_review:
-            run_recovery(conn, llm or OfflineLLM(), recall_id=recall_id)
+            run_recovery(conn, llm or OfflineLLM(), recall_id=recall_id, meko=meko)
     _seed_note(conn, played["case_id"])
     records = {record["record"]: record for record in load_records()}
     for key in ("A", "B", "C"):

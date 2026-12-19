@@ -266,7 +266,7 @@ class AccessBroker:
         self.cache[cache_key] = payload
         return copy.deepcopy(payload)
 
-    def begin_turn(self, actor, run_id, logical_id):
+    def begin_turn(self, actor, run_id, logical_id, *, revised=False):
         # Start before retrieval so reads, artifact writes and the final message
         # all belong to one trace, even for two outputs by the same agent.
         pack = packs_for(actor.role)[0]
@@ -275,21 +275,23 @@ class AccessBroker:
             datapack_id=pack,
             agent_id=actor.subject,
             session_id=session_id,
-            title=f"Synthetic {actor.normalized_role()} {logical_id}",
+            title=f"CareTrace | {logical_id} | {actor.normalized_role()} | {'Revised' if revised else 'Original'} | {str(run_id)[:8]}",
             run_id=str(run_id),
-            metadata={"synthetic": True, "logical_id": logical_id},
+            metadata={"synthetic": True, "application": "CareTrace", "logical_id": logical_id, "revised": revised},
         )
         return created
 
-    def record_agent_turn(self, *, actor, pack, run_id, logical_id, prose, created):
+    def record_agent_turn(self, *, actor, pack, run_id, logical_id, prose, created, evidence):
         self.meko.conversation_add_message(
             datapack_id=pack,
             conversation_id=created["conversation_id"],
             agent_id=actor.subject,
-            input=f"Prepare synthetic draft {logical_id}. Not for clinical use.",
+            input=(f"CareTrace synthetic {logical_id}. {evidence['summary']} "
+                   f"Run {run_id}. Artifact {run_id}-{logical_id}.json "
+                   f"SHA-256 {evidence['sha256']}. Not for clinical use."),
             output=prose,
             seed=f"{run_id}:{logical_id}",
-            metadata={"logical_id": logical_id, "synthetic": True},
+            metadata={"logical_id": logical_id, "synthetic": True, "application": "CareTrace", **evidence},
         )
         trace_ref = created.get("trace_ref") or f"meko-session:{created['conversation_id']}"
         return {"conversation_id": created["conversation_id"], "trace_ref": trace_ref}

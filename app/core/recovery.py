@@ -10,6 +10,9 @@ from psycopg.types.json import Jsonb
 
 from app import SYNTHETIC_NOTICE
 from app.agents.registry import build_request
+from app.agents.runtime import trace_publication
+from app.context.broker import AccessBroker
+from app.context.packs import Actor
 from app.core.audit import write_audit
 from app.core.errors import CitationError, StaleRevision, TransientLLMError
 from app.core.facts import current_by_key
@@ -44,7 +47,7 @@ NEW_REVIEW = {
 MAX_ATTEMPTS = 3
 
 
-def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, Any] | None:
+def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None, meko=None) -> dict[str, Any] | None:
     with conn.transaction():
         job = _lease(conn, recall_id)
         if job is None:
@@ -124,6 +127,7 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None) -> dict[str, 
                 conn,
                 recall=recall,
                 step=step,
+                meko=meko,
                 decision=decision,
                 manifest=manifest,
                 response=response,
@@ -246,6 +250,7 @@ def _store_revision(
     *,
     recall,
     step,
+    meko,
     decision,
     manifest,
     response,
@@ -299,6 +304,17 @@ def _store_revision(
         review_state=NEW_REVIEW[step["action_state"]],
         version=step["version"] + 1,
     )
+    if meko is not None:
+        broker = AccessBroker(meko, conn)
+        agent = decision["agent"]
+        actor = Actor(role=agent, subject=f"agent:{agent}",
+                      assigned_case_ids=frozenset({str(recall["case_id"])}))
+        # Stable across retries, distinct from the original and every later revision.
+        label = f"{step['logical_id']}-v{step['version'] + 1}"
+        created = broker.begin_turn(actor, recall["run_id"], label, revised=True)
+        trace_publication(conn, broker=broker, actor=actor, created=created,
+                          run_id=recall["run_id"], logical_id=label,
+                          content=content, published=published, manifest=manifest, previous=step["version"])
     with conn.transaction():
         conn.execute(
             "UPDATE artifacts SET review_state = %s WHERE id = %s",
