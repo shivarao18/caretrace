@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "caretrace"
-version = "0.5.0"
-description = "CareTrace v5: governed patient-context ledger, recall, review workspace, and offline eval. Synthetic data only. Not for clinical use."
+version = "0.6.0"
+description = "CareTrace v6: governed patient-context ledger, recall, review workspace, and offline eval. Synthetic data only. Not for clinical use."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

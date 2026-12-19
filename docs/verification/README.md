@@ -1,33 +1,28 @@
-# CareTrace v5 verification
+# CareTrace v6 verification
 
-Synthetic data only. The portal walkthrough and copyable prompts are in [WorkbenchLM](../workbench/README.md).
+Synthetic data only. See [WorkbenchLM prompts and expected results](../workbench/README.md).
 
-## Verified results
+## Results
 
-- 77 Python tests passed with one Starlette dependency deprecation warning.
-- Live evaluation e046f0e0fdf2 and offline evaluation b78e80ee23ac produced 73 matching metric rows each. All 23 CareTrace checks passed, including all four held-out scenarios. Stale exposure was 0/8 and dependency coverage was 4/4.
-- The two synthetic reference guides completed indexing. Knowledge searches retrieved their content from the designated packs.
-- Clinical run prefix 0bfb4dfc returned four revised conversations with versioned CareTrace titles, matching prose and artifact references. Each downloaded artifact matched its canonical bytes and SHA-256.
-- Rule instance prefix b4445b16 returned three R1 events. The definition was searchable by CareTrace and R1. After the full live run, the approval notice was deferred until explicit publication to preserve local-only approval. The final build passed a fresh live rule experiment with zero event failures and a full offline evaluation. The live four-arm suite was not repeated after this timing change.
+- 80 Python tests passed in an isolated PostgreSQL database. One dependency deprecation warning came from Starlette. Tests cover reviewer access, payer denial, copy prompt rendering without Meka calls, rejection after revocation, legacy memory read-back and suppression of a false exclusion claim when the snapshots differ.
+- Live suite 28d46ea214e6 and offline suite d65c662c4cc1 matched on 72 of 73 metric rows. All 23 CareTrace checks passed. Dependency precision and coverage were 4/4. Eight probes recorded zero stale exposures.
+- Clinical run a9d36ebe returned four revision messages and four artifacts whose canonical bytes and SHA-256 hashes matched the ledger. A separate A5 unchanged event reported impact exclusion and an unchanged snapshot.
+- Rule instance 6189aa5d returned approved, active, revoked and reuse_rejected events. The last event retained revoked authorization and recorded zero tasks. The published record condition was stopped with a missing stop date.
+- Both guides completed indexing. Clinical search needed a more specific query to surface the v6 guide. Older guides remain in place.
 
-## Usage for this release
+## Baseline correction
 
-| Operation | Guides | Live suite | Readback | Rule recheck | Total |
-|---|---:|---:|---:|---:|---:|
-| artifact_get | 0 | 9 | 4 | 0 | 13 |
-| artifact_put | 0 | 24 | 0 | 0 | 24 |
-| conversation_add_message | 0 | 27 | 0 | 3 | 30 |
-| conversation_create | 4 | 39 | 1 | 8 | 52 |
-| conversation_get | 0 | 0 | 7 | 0 | 7 |
-| knowledgebase_document_status | 4 | 0 | 0 | 0 | 4 |
-| knowledgebase_search | 2 | 4 | 0 | 0 | 6 |
-| knowledgebase_upload_document | 2 | 0 | 0 | 0 | 2 |
-| memory_add | 0 | 1 | 0 | 1 | 2 |
-| memory_search | 0 | 17 | 1 | 6 | 24 |
-| **Total** | **12** | **121** | **13** | **18** | **164** |
+The original CSVs preserve one difference. Arm B scored 0 live and 1 offline on H1. Its newest-receipt projection broke equal knowledge timestamps with random IDs. The corrected policy checks source receipt time before stable labels. A local read of all four H1 records in the saved live evaluation selected the explicit correction. A [fresh offline pass](offline-recheck/final-summary.md) also scored 1. The live API calls were not repeated for this local SQL change. All CareTrace scores were unchanged.
 
-Counts are MCP tool requests made during v5 work. The 30 message appends include three in the final rule recheck. Portal limits apply to separate categories. No additional packs were created. The current account balance is unknown. Budget roughly 32 tool calls and nine turns for a fresh demo through recovery, excluding rule publication, portal chat and additional reads.
+## Meka usage
 
-Both suites used deterministic OfflineLLM drafting. The generated summaries use live to label Meka access. Their 13,000-token estimate is a fixed projection for 26 drafting operations, not measured Workbench consumption. No paid model calls were made. The checks verified underlying Meka data via the API. WorkbenchLM answers in the portal have not been tested against v5.
+| Phase | Tool requests |
+|---|---:|
+| Guide setup | 6 |
+| Live evaluation | 125 |
+| Verification and retrieval | 21 |
+| Total | 152 |
 
-The evaluation ran once per arm. It does not cover D7 exchange, usability timing or clinical accuracy. The ledger is authoritative for current state. The guides are scenario references and lifecycle messages are historical observations.
+The total includes 29 conversation appends, 17 memory searches, one memory write and seven knowledge searches. These are observed requests, not a portal balance. No paid OpenAI calls or additional datapacks were used. Both suites used deterministic drafts. The estimated tokens in the generated summaries are a projection, not measured Workbench usage.
+
+The live evaluation used the Meka API. Portal-generated answers were not tested. Each suite ran one pass per arm and excludes cross-organization exchange and clinical accuracy claims. The v6 reviewer page was checked with the FastAPI test client. The app does not grant execution authority to portal responses.

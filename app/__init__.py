@@ -1,5 +1,5 @@
-"""CareTrace v5. Synthetic data only. Not for clinical use."""
+"""CareTrace v6. Synthetic data only. Not for clinical use."""
 
 SYNTHETIC_NOTICE = "Synthetic data only. Not for clinical use."
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

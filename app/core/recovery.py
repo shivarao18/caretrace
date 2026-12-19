@@ -88,6 +88,10 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None, meko=None) ->
             }
             for artifact in ordered
         ]
+        # Exclusion requires positive evidence, not an absent search result.
+        unaffected = None
+        if meko is not None and not any(row["logical_id"] == "A5" for row in collected):
+            unaffected = _independent_eligibility(conn, recall)
         parent_map = {key: sorted(value) for key, value in parents.items()}
         expected_revision = int(payload["case_revision"])
         completed = set(payload.get("completed") or [])
@@ -167,8 +171,44 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None, meko=None) ->
             "UPDATE recalls SET state = 'awaiting_review' WHERE id = %s AND state = 'open'",
             (recall["id"],),
         )
+    verified = unaffected is not None and unaffected == _independent_eligibility(conn, recall)
     conn.commit()
+    if verified:
+        _publish_exclusion(conn, meko, recall, unaffected["version"])
     return {"status": "rebuilt", "cycle": False, "order": order, "recall_id": recall["id"]}
+
+
+def _independent_eligibility(conn, recall):
+    return conn.execute("""
+        SELECT a.id, a.version, a.content_hash
+        FROM artifacts a JOIN decisions d ON d.id=a.decision_id
+        WHERE a.case_id=%s AND d.run_id=%s AND a.logical_id='A5'
+          AND d.agent='prior_authorization'
+        ORDER BY a.version DESC LIMIT 1
+    """, (recall["case_id"], recall["run_id"])).fetchone()
+
+
+def _publish_exclusion(conn, meko, recall, version):
+    # Never copy payer fields, content, hashes or storage references to clinical.
+    run = str(recall["run_id"])
+    seed = f"{run}:exclusion:{recall['id']}:A5"
+    args = dict(datapack_id="ct-clinical", agent_id="caretrace:recovery")
+    proof = {"application": "CareTrace", "synthetic": True, "logical_id": "A5",
+             "event": "unchanged", "version": version, "in_impact_set": False,
+             "same_artifact": True, "hash_unchanged": True}
+    try:
+        turn = meko.conversation_create(**args, run_id=run, session_id=seed, metadata=proof,
+                                        title=f"CareTrace v6 | A5 unchanged | {run[:8]}")
+        meko.conversation_add_message(
+            **args, conversation_id=turn["conversation_id"], seed=seed, metadata=proof,
+            input=f"CareTrace synthetic run {run}. Why was A5 unchanged after correction?",
+            output=(f"A5-v{version} was outside the correction dependency graph. "
+                    "The independent eligibility output had the same ID, version and SHA-256 "
+                    "before and after recovery. This check establishes no change, not clinical validity."))
+    except Exception:
+        write_audit(conn, actor="worker:recovery", action="exclusion_event_unavailable",
+                    outcome="degraded", refs={"run_id": run, "logical_id": "A5"})
+        conn.commit()
 
 
 def rebuild_manifest(conn: psycopg.Connection, decision: dict[str, Any], case_id) -> dict[str, Any]:

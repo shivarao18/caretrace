@@ -1,0 +1,10 @@
+CareTrace v6 | Synthetic clinical correction | D4
+Use the run ID to separate experiments. Confirm each claim with a conversation from that run. A guide describes expectations, not observed events.
+
+In the example, a cited report cannot be matched to the synthetic record. F1 is removed.
+A1-v2 is the new intake draft. The source still needs verification. No replacement result is established.
+A2-v2 uses A1-v2. The original approval is suspended.
+A3-v2 uses A2-v2. The queued dispatch is paused.
+A4-v2 uses A3-v2. Delivery has already occurred. A human reviewer must follow up.
+
+A5 depends on independent eligibility information. Cite the A5 unchanged event for the same run. It reports both graph exclusion and the artifact identity, version and hash comparison. An absent search result proves nothing. An unchanged file does not establish clinical validity. Never infer payer fields.

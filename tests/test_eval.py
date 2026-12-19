@@ -73,6 +73,7 @@ def test_offline_final_suite_writes_exact_denominators(conn, tmp_path):
     assert by_key[("B", "D3", "conflict_preserved")]["numerator"] == 0
     assert by_key[("C", "D3", "conflict_preserved")]["numerator"] == 1
     assert by_key[("C", "H1", "explicit_correction")]["held_out"] == "yes"
+    assert by_key[("B", "H1", "explicit_correction")]["numerator"] == 1
     assert by_key[("C", "H2", "unit_review_preserved")]["numerator"] == 1
     assert by_key[("B", "H2", "unit_review_preserved")]["numerator"] == 0
     assert by_key[("B", "H3", "conflict_preserved")]["numerator"] == 0

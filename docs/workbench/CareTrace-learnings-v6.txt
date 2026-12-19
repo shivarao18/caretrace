@@ -1,0 +1,9 @@
+CareTrace v6 | Synthetic R1 intake rule | Version 1
+
+Two separate questions determine whether to create a task.
+1. Does the record match? For intake template T2 both record_status=stopped AND stop_date=missing are required. Stopped describes the input record only. A missing unrelated date never triggers R1.
+2. Is reuse authorized? Only rule_authorization_status=active in the ledger permits reuse, with an exact definition and memory ID match. Approved is insufficient. Revoked blocks execution even when the record matches.
+
+When both checks pass, request_date_verification creates a verification task and holds the incomplete record. With a complete stop date the record does not match. That leaves the authorization state unchanged.
+
+Find conversations with the same instance prefix. Approved records reviewer confirmation. Active records successful read-back. Revoked removes permission. Reuse_rejected records a blocked attempt with zero tasks and leaves the rule revoked. These are historical events. Cite only events actually found. The CareTrace PostgreSQL ledger determines current authorization.

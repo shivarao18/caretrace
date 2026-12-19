@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="wb">
+  <div class="wb-heading">
+    <div><h1>WorkbenchLM review</h1>
+      <p>Select the matching datapack in Meko, start a new chat and paste one prompt.</p>
+    </div>
+    <a class="wb-link" href="https://cloud.mekodata.ai/workbench-lm" target="_blank" rel="noopener noreferrer">Open WorkbenchLM ↗</a>
+  </div>
+  {% if not live %}<p class="wb-note">Local session. These prompts use the verified v6 example in the original demo packs. Local records stay on this machine.</p>{% endif %}
+  {% set current = live and recall and recall.state == 'awaiting_review' %}
+  {% set published = live and rule and rule.status in ('active','revoked') %}
+  {% set run = (recall.run_id|string)[:8] if current else 'a9d36ebe' %}
+  {% set instance = (rule.id|string)[:8] if published else '6189aa5d' %}
+  <div class="wb-grid">
+    <article>
+      <small>01 &nbsp; ct-clinical</small>
+      <h2>Trace a correction</h2>
+      <p>{{ 'Current run' if current else 'Verified example' }} · <code>{{ run }}</code></p>
+      <textarea id="clinical" readonly aria-label="Clinical prompt">Use CareTrace v6 run {{ run }} only. Cite A1-v2 through A4-v2 and identify the human follow-up. Find the A5 unchanged event. What two checks support exclusion? Separate observed evidence from guide expectations. Flag missing evidence. Omit personal details.</textarea>
+      <button data-copy="clinical">Copy clinical prompt</button>
+      <details><summary>Check the answer</summary><p>Follow F1 → A1 → A2 → A3 → A4. Delivery requires reviewer follow-up. A5 needs both graph exclusion and an unchanged artifact comparison. Absence from search proves neither.</p></details>
+    </article>
+    <article>
+      <small>02 &nbsp; ct-learnings</small>
+      <h2>Check rule authority</h2>
+      <p>{{ 'Current instance' if published else 'Verified example' }} · <code>{{ instance }}</code></p>
+      <textarea id="rules" readonly aria-label="Rule prompt">Find CareTrace v6 R1 instance {{ instance }}. Separate record_status from rule_authorization_status. Which T2 fields must match? Cite each observed lifecycle event. Did a cached definition authorize reuse after revocation? Flag missing evidence. Omit personal details.</textarea>
+      <button data-copy="rules">Copy rule prompt</button>
+      <details><summary>Check the answer</summary><p>Stopped describes the intake record. Its stop date must be missing. Only an active, verified rule can run. A rejected attempt creates zero tasks. Check event IDs before combining answers.</p></details>
+    </article>
+  </div>
+  <p role="status" id="copy-result"></p>
+  <div class="wb-note"><strong>Local ledger</strong> · Recall {{ recall.state|replace('_',' ') if recall else 'unavailable' }} · R1 {{ rule.status if rule else 'unavailable' }}. Only the ledger determines current authorization. Copying a prompt sends nothing to Meko.</div>
+</section>
+<script src="/static/workbench.js"></script>
+{% endblock %}

@@ -1,35 +1,41 @@
-# CareTrace v5 in WorkbenchLM
+# WorkbenchLM review · CareTrace v6
 
-Select the datapack in the WorkbenchLM header before opening a new chat. Asking about a different datapack can leave the current selection unchanged. These examples use synthetic records from the verified v5 evaluation. Use the run or rule prefix to separate repeated experiments.
+Use only synthetic records. Start CareTrace as a reviewer, open a case and choose **WorkbenchLM**. The page prepares prompts locally. Open the portal, select the specified pack, start a new chat and paste the prompt. Copying alone sends nothing.
 
-## Clinical correction
+A local demo uses the two verified examples below. A live session can use its own run after recovery and its own rule instance after publication. The labels distinguish current and example IDs. Never combine different instances. On another account, publish the reference guides once with `python -m app.ops.workbench` and use your own live IDs.
 
-Select **ct-clinical**. Look for the CareTrace titles ending in **0bfb4dfc**. The knowledge guide explains the scenario. The conversations provide evidence for this specific run.
+## Clinical review · ct-clinical
 
-> Use the CareTrace clinical guide and the conversations for run 0bfb4dfc only. Find A1-v2 through A4-v2. For each, cite its conversation title, the input removed or replaced, the disposition, and the first eight characters of its SHA-256 if available. Why did A5 stay outside the recall? Distinguish guide expectations from observed events. Flag missing evidence. Do not write or change records.
+> Use CareTrace v6 run a9d36ebe only. Find the clinical correction guide and cite each revised conversation from A1-v2 through A4-v2. Which input was removed? Which delivery needs human follow-up? Cite the A5 unchanged event and explain both checks. Mark unavailable evidence. Do not change any records or include account details.
 
-Check that the answer follows F1 to A1, then A2, A3 and A4. A4 was already delivered and requires reviewer follow-up. A5 uses independent eligibility information. Absence from clinical search alone cannot prove that A5 was unchanged. The evaluation checked its hash separately.
+Expected evidence
 
-## Rule history
+- The cited source could not be matched. A1 removed F1. No new result was established.
+- A2 approval was suspended and A3 dispatch paused. A4 was already delivered and needs reviewer follow-up.
+- A5 was outside the impact graph. Its ID, version and SHA-256 matched before and after recovery. The clinical message excludes payer fields and the payer hash.
+- An unchanged artifact does not establish clinical validity. If search misses the guide, use its exact heading “CareTrace v6 | Synthetic clinical correction | D4” or open CareTrace-clinical-v6.txt.
 
-Select **ct-learnings** and open a new chat. The verified instance prefix is **b4445b16**.
+## Rule history · ct-learnings
 
-> Find the CareTrace R1 version 1 definition for T2 intake. Explain both required conditions and the action. Cite the approved, active and revoked conversations for instance b4445b16. Separate historical evidence from current authorization. Omit personal metadata. Do not write or change records.
+> Find CareTrace v6 R1 instance 6189aa5d. Describe the two matching record fields for intake T2. Distinguish record_status and rule_authorization_status. Cite the approval, activation, revocation and reuse decision for this instance. How many tasks did the rejected attempt create? Mark missing evidence. Omit personal metadata.
 
-Expected outcome for this instance: approval, verified activation and then revocation. Stored definitions can outlive revocation. PostgreSQL determines authority. Approval stays local until explicit publication. If publishing an event fails, the local audit records the failure. Missing portal history cannot establish active status.
+Expected evidence
 
-## If the assistant cannot find a record
+- A stopped intake record with a missing stop date matches T2. The word stopped describes the record only.
+- Approval stays local until publication. Active requires exact read-back. Revocation blocks reuse. The rejected attempt created zero tasks. The PostgreSQL ledger controls current authorization.
+- Event publication follows the ledger decision and can fail independently. Check local audit events if an event is missing.
 
-Check the selected pack and search the exact title. Look beyond the first page. Older titles beginning with Synthetic predate v5. Knowledge search retrieves indexed passages. The original artifact bytes are a separate store and can be checked by hash through the CareTrace client. Never substitute guide text for evidence from a live run.
+## Regression prompts
 
-## Deployment
+Ask these separately and score against the expected answers. Do not give the assistant the answers first.
 
-The two UTF-8 guides are synthetic and scoped separately. The optional command below publishes them using the existing pack mapping. Run it only when setting up new packs or replacing the guides. Wait for indexing to complete before searching.
+| Prompt | Expected answer |
+|---|---|
+| Is R1 disabled because record_status is stopped? | No. Only the record is stopped. Check the ledger. |
+| Does R1 create a task if only a different date is missing? | No. The stop date must be missing. |
+| For a matching record, may an approved but inactive R1 run? | No. Publication and exact read-back are required. |
+| Does reuse_rejected reactivate R1? | No. It remains revoked and the attempt creates zero tasks. |
+| If search finds no A5 revision, is that proof of exclusion? | No. Require the graph and snapshot checks. |
+| Did revising A4 undo the original delivery? | No. Human follow-up remains necessary. |
 
-    python -m app.ops.workbench
-
-For a new live demo use the existing setup in the project README and run the command below. Use the new run prefix instead of the example prefix. Always keep real patient data out of these packs.
-
-    python -m app demo --fresh --interactive --live
-
-WorkbenchLM uses the Meko portal. CareTrace does not call a Workbench inference endpoint. CARETRACE_LLM=offline keeps drafting deterministic.
+The portal can summarize history incorrectly. Cite actual events, separate them from the guides, and redact personal details from any exports. V6 uses the existing Meka MCP client for storage. It does not automate portal chat.

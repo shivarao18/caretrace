@@ -7,7 +7,7 @@ GUIDES = Path(__file__).resolve().parents[2] / "docs" / "workbench"
 
 def publish_guides(client):
     for name in ("clinical", "learnings"):
-        path = GUIDES / f"CareTrace-{name}-v5.txt"
+        path = GUIDES / f"CareTrace-{name}-v6.txt"
         pack = "ct-" + name
         result = client.knowledge_upload(datapack_id=pack, agent_id="caretrace:guides",
                                          filename=path.name, content=path.read_bytes())

@@ -118,6 +118,23 @@ def dependencies(case_id: str, request: Request, select: str | None = None):
     return _page(request, "dependencies.html", case_id, actor=actor, title="Dependency view", **ctx)
 
 
+@router.get("/cases/{case_id}/workbench", response_class=HTMLResponse)
+def workbench(case_id: str, request: Request):
+    with _conn(request) as conn:
+        actor = _ui_actor(request, conn)
+        _reviewer_only(actor, case_id)
+        recall = conn.execute(
+            "SELECT run_id, state FROM recalls WHERE case_id=%s ORDER BY created_at DESC LIMIT 1",
+            (parse_uuid(case_id),),
+        ).fetchone()
+        rule = conn.execute(
+            "SELECT id, status FROM rules WHERE rule_key='R1' AND version=1"
+        ).fetchone()
+    return _page(request, "workbench.html", case_id, actor=actor, title="WorkbenchLM",
+                 recall=recall, rule=rule,
+                 live=getattr(request.app.state, "mode", "").startswith("Live Meko"))
+
+
 @router.post("/cases/{case_id}/refresh")
 def refresh(case_id: str, request: Request, recall: str = Form(), revision: int = Form()):
     # Accept no agent list or model choice from the browser. Only the seeded

@@ -2,8 +2,8 @@
 
 Synthetic data only. Not for clinical use.
 
-Run `e046f0e0fdf2`. Mode: live.
-Preflight Meko estimate: 138 calls. Usable Meko budget: 800 of 1000 after a 20% rehearsal reserve.
+Run `28d46ea214e6`. Mode: live.
+Preflight Meko estimate: 142 calls. Usable Meko budget: 800 of 1000 after a 20% rehearsal reserve.
 Blocked before execution: no.
 
 ## Development
@@ -99,7 +99,7 @@ No CareTrace or null-replay failure was recorded.
 
 Measured tokens: 0. Estimated tokens: 13000 (500 per model call, 26 calls).
 Measured LLM calls: 26.
-Measured Meko calls: 121. These are live Meko client calls and count against the usable budget.
+Measured Meko calls: 125. These are live Meko client calls and count against the usable budget.
 
 ## Limitations
 

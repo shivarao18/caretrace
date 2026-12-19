@@ -91,29 +91,43 @@ def propose_rule(conn) -> dict[str, Any] | None:
     return dict(row)
 
 
-def _publish_event(conn, meko, rule):
-    """Best effort after ledger commit. A portal outage must never undo revocation."""
+def _publish_event(conn, meko, rule, *, rejected=False):
+    """Mirror committed decisions only. No record values or case IDs leave the ledger."""
     if meko is None:
         return
     instance = str(rule["id"])
     state = rule["status"]
-    label = f"CareTrace R1 v1 | {state} | {instance[:8]}"
-    event = {"approved": "Reviewer confirmed the proposal. Activation still requires exact read-back.",
-             "active": "The approved definition passed exact read-back and was activated.",
-             "revoked": "Reviewer revoked this rule. Cached definitions cannot authorize reuse."}[state]
+    kind = "reuse_rejected" if rejected else state
+    label = f"CareTrace v6 | R1 v1 | {kind} | {instance[:8]}"
+    meaning = {
+        "approved": "Reviewer approved publication. Execution is still disabled.",
+        "active": "Exact definition and memory ID verified by read-back. Reuse enabled for matching records.",
+        "revoked": "Reviewer revoked authorization. A cached definition cannot enable reuse.",
+        "reuse_rejected": "The ledger rejected a cached R1 after revocation. The rule did not execute. Zero tasks created.",
+    }[kind]
+    evidence = {
+        "application": "CareTrace", "synthetic": True, "instance": instance,
+        "event": kind, "rule_id": RULE_KEY, "version": 1,
+        "rule_authorization_status": state, "reuse_authorized_at_event": state == "active",
+        "template": "T2", "scope": "intake",
+        "required_record_fields": {"record_status": "stopped", "stop_date": "missing"},
+        "action_if_authorized_and_matching": "request_date_verification",
+    }
+    if rejected:
+        evidence.update(executed=False, tasks_created=0)
     args = dict(datapack_id="ct-learnings", agent_id="caretrace:rules")
-    seed = f"caretrace:{instance}:{state}"
+    seed = f"caretrace:{instance}:{kind}"
     try:
         turn = meko.conversation_create(**args, title=label, session_id=seed, run_id=instance,
-                                        metadata={"application": "CareTrace", "synthetic": True,
-                                                  "instance": instance, "event": state})
+                                        metadata=evidence)
         meko.conversation_add_message(
             **args, conversation_id=turn["conversation_id"], seed=seed,
-            input=f"{label}. Synthetic rule instance {instance}. Historical event only.",
-            output=f"{event} Check the CareTrace ledger for current status.")
+            input=f"{label}. Rule instance {instance}. {meaning} Historical rule_authorization_status={state}.",
+            output=(f"{canonical_json(evidence).decode()}\n{meaning} "
+                    "Stopped describes an intake record only. Check the ledger for current authorization."))
     except Exception:
         write_audit(conn, actor="caretrace:rules", action="rule_event_unavailable",
-                    outcome="degraded", refs={"rule_key": RULE_KEY, "reason": state})
+                    outcome="degraded", refs={"rule_key": RULE_KEY, "reason": kind})
         conn.commit()
 
 
@@ -254,6 +268,9 @@ def evaluate_record(conn, meko, *, record: dict[str, Any], case_id, agent_id: st
                 outcome="rejected",
                 refs={"rule_key": RULE_KEY, "case_id": str(case_id), "reason": "revoked_or_stale"},
             )
+        if rule and rule["status"] == "revoked":
+            conn.commit()
+            _publish_event(conn, meko, rule, rejected=True)
         return _done({
             "r1_executed": False,
             "tasks": 0,
@@ -308,7 +325,7 @@ def serialize_rule(rule) -> dict[str, Any]:
         "rule_id": rule["rule_key"],
         "version": int(rule["version"]),
         "template": rule["template"],
-        "when": {"status": condition.get("status"), "stop_date": condition.get("stop_date")},
+        "when": {"record_status": condition.get("status"), "stop_date": condition.get("stop_date")},
         "action": rule["action"],
         "scope": rule["scope"],
     }
@@ -320,13 +337,13 @@ def reject_unsafe(payload: dict[str, Any]) -> None:
     if set(payload) != _TOP or payload["application"] != "CareTrace":
         raise UnsafeRule("unsafe_field")
     when = payload["when"]
-    if not isinstance(when, dict) or set(when) != _WHEN:
+    if not isinstance(when, dict) or set(when) != {"record_status", "stop_date"}:
         raise UnsafeRule("unsafe_field")
     if payload["action"] not in _ACTIONS:
         raise UnsafeRule("unsafe_action")
     if payload["template"] != "T2" or payload["scope"] != "intake":
         raise UnsafeRule("unsafe_field")
-    if when["status"] != "stopped" or when["stop_date"] != "missing":
+    if when["record_status"] != "stopped" or when["stop_date"] != "missing":
         raise UnsafeRule("unsafe_condition")
     blob = json.dumps(payload).lower()
     if any(token in blob for token in _UNSAFE):
@@ -334,7 +351,7 @@ def reject_unsafe(payload: dict[str, Any]) -> None:
 
 
 def run_experiment(conn, meko) -> dict[str, Any]:
-    """A–C propose R1, Maria approves, D and E run in a later agent session."""
+    """Aâ€“C propose R1, Maria approves, D and E run in a later agent session."""
     existing = conn.execute(
         "SELECT * FROM rules WHERE rule_key = %s AND version = 1",
         (RULE_KEY,),
@@ -497,8 +514,12 @@ def _read_back(meko, payload: dict[str, Any], memory_id: str, *, agent_id: str) 
 def _verified(found, payload, memory_id, *, legacy=True) -> bool:
     expected = [canonical_json(payload).decode("utf-8")]
     if legacy:
-        # A v4 active ledger reference can still point to the exact unbranded definition.
-        expected.append(canonical_json({k: v for k, v in payload.items() if k != "application"}).decode("utf-8"))
+        # Only exact v4/v5 definitions with the same ledger memory ID qualify.
+        prior = dict(payload, when={"status": payload["when"]["record_status"],
+                                    "stop_date": payload["when"]["stop_date"]})
+        expected.append(canonical_json(prior).decode())
+        prior.pop("application")
+        expected.append(canonical_json(prior).decode())
     for item in (found or {}).get("results") or []:
         if str(item.get("memory_id")) == str(memory_id) and item.get("text") in expected:
             return True
