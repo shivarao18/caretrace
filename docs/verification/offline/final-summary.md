@@ -2,8 +2,8 @@
 
 Synthetic data only. Not for clinical use.
 
-Run `d65c662c4cc1`. Mode: offline.
-Preflight Meko estimate: 142 calls. Usable Meko budget: 800 of 1000 after a 20% rehearsal reserve.
+Run `72aa90c31c37`. Mode: offline.
+Preflight Meko estimate: 148 calls. Usable Meko budget: 800 of 1000 after a 20% rehearsal reserve.
 Blocked before execution: no.
 
 ## Development
@@ -99,7 +99,7 @@ No CareTrace or null-replay failure was recorded.
 
 Measured tokens: 0. Estimated tokens: 13000 (500 per model call, 26 calls).
 Measured LLM calls: 26.
-Measured Meko calls: 113. These are offline double calls, not portal quota.
+Measured Meko calls: 115. These are offline double calls, not portal quota.
 
 ## Limitations
 

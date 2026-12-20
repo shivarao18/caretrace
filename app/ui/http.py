@@ -14,6 +14,7 @@ from app.core.errors import BrokerDenied, ResourceNotFound, ConfirmationRequired
 from app.core.learning import publish_rule, evaluate_record, load_records
 from app.core.cases import create_case, new_id
 from app.core.recovery import run_recovery
+from app.core.evidence import clinical_summary, rule_summary, submitted, publish_summary
 from app.context.http import MekoClientError
 from app.ui import render_page
 from app.ui.pages import dependency_context, queue_context, timeline_context
@@ -124,15 +125,57 @@ def workbench(case_id: str, request: Request):
         actor = _ui_actor(request, conn)
         _reviewer_only(actor, case_id)
         recall = conn.execute(
-            "SELECT run_id, state FROM recalls WHERE case_id=%s ORDER BY created_at DESC LIMIT 1",
+            "SELECT id, case_id, run_id, state FROM recalls WHERE case_id=%s ORDER BY created_at DESC LIMIT 1",
             (parse_uuid(case_id),),
         ).fetchone()
         rule = conn.execute(
             "SELECT id, status FROM rules WHERE rule_key='R1' AND version=1"
         ).fetchone()
+        clinical = clinical_summary(conn, recall) if recall else None
+        lifecycle = rule_summary(conn, rule["id"]) if rule else None
+        uploaded = (submitted(conn, clinical), submitted(conn, lifecycle))
     return _page(request, "workbench.html", case_id, actor=actor, title="WorkbenchLM",
-                 recall=recall, rule=rule,
+                 recall=recall, rule=rule, clinical=clinical, lifecycle=lifecycle, uploaded=uploaded,
                  live=getattr(request.app.state, "mode", "").startswith("Live Meko"))
+
+
+@router.post("/cases/{case_id}/workbench/{operation}")
+def evidence_action(case_id: str, operation: str, request: Request, subject: str = Form()):
+    if case_id != getattr(request.app.state, "demo_case_id", None):
+        raise BrokerDenied("not_assigned")
+    _reviewer_only(actor_from_request(request), case_id)
+    meko = request.app.state.meko
+    with _conn(request) as conn:
+        if operation == "clinical":
+            recall = conn.execute(
+                "SELECT * FROM recalls WHERE case_id=%s AND run_id=%s ORDER BY created_at DESC LIMIT 1",
+                (parse_uuid(case_id), parse_uuid(subject))).fetchone()
+            summary = clinical_summary(conn, recall) if recall else None
+        elif operation in ("rules", "check"):
+            rule = conn.execute(
+                "SELECT id FROM rules WHERE id=%s AND rule_key='R1' AND version=1 AND status='revoked'",
+                (parse_uuid(subject),)).fetchone()
+            if not rule:
+                return HTMLResponse("A revoked R1 instance is required.", 409)
+            summary = rule_summary(conn, rule["id"])
+            if operation == "check" and not summary:
+                record = next(r for r in load_records() if r["record"] == "D")
+                token = new_id().hex[:12]
+                case = create_case(conn, case_ref=f"D8-check-{token}", patient_id="P-D8-D",
+                                   public_alias=f"alias-{token}")
+                try:
+                    evaluate_record(conn, meko, record=record, case_id=case["id"],
+                                    agent_id=f"intake-{token}")
+                except MekoClientError:
+                    return HTMLResponse("Memory check failed. No reuse was authorized.", 503)
+                summary = rule_summary(conn, rule["id"])
+        else:
+            return HTMLResponse("Unknown check.", 404)
+        if not summary:
+            return HTMLResponse("Incomplete evidence. Check the ledger and matching rule memory.", 409)
+        if operation != "check":
+            publish_summary(conn, meko, summary)
+    return RedirectResponse(f"/cases/{case_id}/workbench", status_code=303)
 
 
 @router.post("/cases/{case_id}/refresh")

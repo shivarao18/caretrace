@@ -96,3 +96,6 @@ nav { flex-wrap:wrap }
 .wb textarea { display:block; width:100%; min-height:13rem; padding:.85rem; resize:vertical; color:var(--ink); background:#fff; font:inherit; border:1px solid var(--line); border-radius:8px; margin-bottom:.9rem }
 .wb summary { cursor:pointer; font-weight:600; margin-top:1rem; color:var(--teal) }
 .wb-note { border-left:3px solid var(--teal); padding:.7rem 1rem; background:#e7f3f2 }
+.wb-evidence pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:.9rem; border-radius:8px; background:var(--paper); font: .87rem/1.55 Consolas,monospace }
+.wb-check { margin-top:1rem; border-top:1px solid var(--line); padding-top:.4rem }
+.wb textarea { min-height:15rem }

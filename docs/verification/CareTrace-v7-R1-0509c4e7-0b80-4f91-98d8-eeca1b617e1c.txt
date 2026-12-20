@@ -1,0 +1,8 @@
+CareTrace v7 R1 lifecycle | synthetic instance 0509c4e7-0b80-4f91-98d8-eeca1b617e1c
+Intake T2 requires record_status=stopped AND stop_date=missing. Stopped describes the record only.
+Only active authorization and verified memory permit request_date_verification.
+1. 2026-12-20T16:54:26.202296+00:00 Approved. Execution disabled.
+2. 2026-12-20T16:54:26.662566+00:00 Active after exact read-back. Matching records eligible.
+3. 2026-12-20T16:54:30.566489+00:00 Revoked. Execution disabled.
+4. 2026-12-20T16:54:32.144270+00:00 Reuse rejected. Cached definition did not run. Zero tasks. Still revoked.
+At rejection: rule_authorization_status=revoked. Consult the ledger for current authority.

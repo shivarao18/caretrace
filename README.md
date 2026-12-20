@@ -1,8 +1,8 @@
-# CareTrace v6
+# CareTrace v7
 
 [WorkbenchLM walkthrough and prompts](docs/workbench/README.md) · [Verification and usage](docs/verification/README.md)
 
-Open WorkbenchLM in the reviewer navigation for two copyable prompts. The v6 demo separates record conditions from authorization, logs rejected reuse and checks unchanged A5 against the same run. Run `python -m app.ops.workbench` once on a new deployment to publish the two guides. This uses the configured Meka key and existing datapacks. The current demo packs already have both guides. Keep credentials in a local .env file.
+Open WorkbenchLM in the reviewer navigation for two copyable prompts. The v7 demo publishes two compact evidence files from the ledger. Each completed correction and each verified R1 rejection has its own summary. Select Local evidence to inspect the generated text. The original conversation history is preserved. Run `python -m app.ops.workbench` once on a new deployment to publish the two guides. This uses the configured Meka key and existing datapacks. The current demo packs already have both guides. Keep credentials in a local .env file.
 
 Synthetic data only. Not for clinical use.
 

@@ -129,8 +129,8 @@ def test_workbench_is_reviewer_only_and_does_not_call_provider(conn, db_url, fix
     with TestClient(app) as browser:
         page = browser.get(path)
         assert page.status_code == 200
-        assert "Verified example" in page.text and "a9d36ebe" in page.text
-        assert "6189aa5d" in page.text and "Copy rule prompt" in page.text
+        assert "Verified example" in page.text and "36aae377" in page.text
+        assert "0509c4e7" in page.text and "Copy rule prompt" in page.text
         app.state.mode = "Live Meko / deterministic drafts"
         assert seed["run_id"][:8] in browser.get(path).text
         assert browser.get("/static/workbench.js").status_code == 200

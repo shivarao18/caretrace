@@ -14,6 +14,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from app.core.audit import write_audit
+from app.core.evidence import publish_summary, rule_summary
 from app.core.cases import create_case, new_id
 from app.core.errors import ConfirmationRequired, StaleRevision
 from app.core.hashutil import canonical_json
@@ -157,7 +158,7 @@ def approve_rule(conn, *, rule_id, version: int, reviewer: str, confirmed: bool)
             actor=f"reviewer:{reviewer}",
             action="rule_approved",
             outcome="approved",
-            refs={"rule_key": rule["rule_key"], "reason": "reviewer_confirmed"},
+            refs={"rule_key": rule["rule_key"], "rule_instance": str(rule_id), "reason": "reviewer_confirmed"},
         )
     stored = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     conn.commit()
@@ -213,7 +214,7 @@ def publish_rule(conn, meko, *, rule_id, reviewer: str = "maria") -> dict[str, A
             actor=f"reviewer:{reviewer}",
             action="rule_activated",
             outcome="active",
-            refs={"rule_key": RULE_KEY, "reason": "read_back_ok"},
+            refs={"rule_key": RULE_KEY, "rule_instance": str(rule_id), "reason": "read_back_ok"},
         )
     current = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     conn.commit()
@@ -232,7 +233,7 @@ def revoke_rule(conn, *, rule_id, reviewer: str, meko=None) -> dict[str, Any]:
             actor=f"reviewer:{reviewer}",
             action="rule_revoked",
             outcome="revoked",
-            refs={"rule_key": rule["rule_key"], "reason": "reviewer_revoked"},
+            refs={"rule_key": rule["rule_key"], "rule_instance": str(rule_id), "reason": "reviewer_revoked"},
         )
     current = conn.execute("SELECT * FROM rules WHERE id = %s", (rule_id,)).fetchone()
     conn.commit()
@@ -266,11 +267,13 @@ def evaluate_record(conn, meko, *, record: dict[str, Any], case_id, agent_id: st
                 actor=agent_id,
                 action="rule_rejected",
                 outcome="rejected",
-                refs={"rule_key": RULE_KEY, "case_id": str(case_id), "reason": "revoked_or_stale"},
+                refs={"rule_key": RULE_KEY, "case_id": str(case_id), "rule_instance": str(rule["id"]) if rule else "",
+                      "reason": "revoked" if rule and rule["status"] == "revoked" else "revoked_or_stale"},
             )
         if rule and rule["status"] == "revoked":
             conn.commit()
             _publish_event(conn, meko, rule, rejected=True)
+            publish_summary(conn, meko, rule_summary(conn, rule["id"]))
         return _done({
             "r1_executed": False,
             "tasks": 0,

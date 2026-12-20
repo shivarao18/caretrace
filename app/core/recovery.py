@@ -14,6 +14,7 @@ from app.agents.runtime import trace_publication
 from app.context.broker import AccessBroker
 from app.context.packs import Actor
 from app.core.audit import write_audit
+from app.core.evidence import clinical_summary, publish_summary
 from app.core.errors import CitationError, StaleRevision, TransientLLMError
 from app.core.facts import current_by_key
 from app.core.graph import artifact_order, impact
@@ -172,9 +173,14 @@ def run_recovery(conn: psycopg.Connection, llm, *, recall_id=None, meko=None) ->
             (recall["id"],),
         )
     verified = unaffected is not None and unaffected == _independent_eligibility(conn, recall)
+    if verified:
+        write_audit(conn, actor="worker:recovery", action="a5_verified", outcome="unchanged",
+                    refs={"recall_id": recall["id"], "run_id": recall["run_id"], "version": unaffected["version"]})
     conn.commit()
     if verified:
         _publish_exclusion(conn, meko, recall, unaffected["version"])
+        publish_summary(conn, meko, clinical_summary(conn, recall))
+        conn.commit()
     return {"status": "rebuilt", "cycle": False, "order": order, "recall_id": recall["id"]}
 
 

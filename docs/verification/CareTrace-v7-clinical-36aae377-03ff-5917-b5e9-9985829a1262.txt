@@ -1,0 +1,8 @@
+CareTrace v7 clinical evidence | synthetic run 36aae377-03ff-5917-b5e9-9985829a1262
+Trigger: source correction removed F1. Verify the source before relying on it.
+A1-v2 | removed F1 | revision_proposed | SHA-256 38b7fe939bf19c9c85f807cbe5c0a15632d5673ab02919be5b2cb1ef025826f8
+A2-v2 | replaced input A1 | approval_suspended | SHA-256 7cebed674893a032f166339b2cc0bec252f5b61ff96720f85b91e97ac081b0be
+A3-v2 | replaced input A2 | dispatch_paused | SHA-256 4a27adf6805d658e086d647d279627989051ee09500fe6e659b3f122650802d6
+A4-v2 | replaced input A3 | follow_up_open | SHA-256 3713dce4e40e46ab3104e468cdcc8e4a96cd8416a5bfc2c5df117178fca4d5d4
+A4 was already delivered. A human reviewer must follow up.
+A5-v1 unchanged. Evidence 1: independent eligibility was outside the impact graph. Evidence 2: ID, version and SHA-256 matched before and after recovery.

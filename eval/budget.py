@@ -34,4 +34,4 @@ def estimate_final_suite() -> int:
     per_arm = 24
     controls = 34  # Includes standalone setup, four rule events and an exclusion check.
     recovery = 4 * 3  # Open, upload and append for each revised draft.
-    return 4 * per_arm + controls + recovery
+    return 4 * per_arm + controls + recovery + 6  # Two summary uploads with trace and status.
